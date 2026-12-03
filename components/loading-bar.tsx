@@ -1,17 +1,23 @@
 import { cn } from "cn";
 
-/** Suspense fallback: docs/design.md's 12 blocks with a clay run moving across them, centered in the content area. */
+const block = "rounded-xl bg-muted motion-safe:animate-pulse";
+
+/** Suspense fallback: the page's own shape (phone: hero and card rows; desktop: header, cards and table rows) with a soft pulse, still under reduced motion. */
 export function LoadingBar() {
   return (
-    <div role="status" className="flex min-h-[50vh] items-center justify-center">
+    <div role="status" className="space-y-2">
       <span className="sr-only">Loading</span>
-      <div aria-hidden className="flex gap-[3px]">
-        {Array.from({ length: 12 }, (_, i) => (
-          <span
-            key={i}
-            className={cn("size-[11px] bg-border motion-safe:animate-load", i < 6 && "motion-reduce:bg-primary")}
-            style={{ animationDelay: `${i * 100}ms` }}
-          />
+      <div aria-hidden className="space-y-2">
+        <div className={cn(block, "-mx-4 -mt-6 h-44 rounded-t-none rounded-b-[28px] md:hidden")} />
+        <div className={cn(block, "hidden h-8 w-48 md:block")} />
+        <div className="hidden grid-cols-4 gap-3 py-4 md:grid">
+          {Array.from({ length: 4 }, (_, i) => (
+            <div key={i} className={cn(block, "h-24")} />
+          ))}
+        </div>
+        <div className={cn(block, "my-4 h-4 w-28 rounded-md")} />
+        {Array.from({ length: 5 }, (_, i) => (
+          <div key={i} className={cn(block, "h-16 rounded-2xl")} />
         ))}
       </div>
     </div>
