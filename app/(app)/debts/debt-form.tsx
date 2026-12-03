@@ -90,7 +90,7 @@ function DebtFields({ today, debt, locked, onSaved }: { today: string; debt?: Ed
         <Input id="note" name="note" defaultValue={values?.note ?? debt?.note ?? undefined} {...invalid(state, "note")} />
       </Field>
       <DialogFooter>
-        <Button type="submit" disabled={pending}>{debt ? "Save debt" : "Add debt"}</Button>
+        <Button type="submit" disabled={pending}>{pending ? "Saving…" : debt ? "Save debt" : "Add debt"}</Button>
       </DialogFooter>
     </form>
   );
@@ -154,7 +154,7 @@ function PayFields({ debt, accounts, today, onSaved }: { debt: { id: string; lef
         <Input id="note" name="note" defaultValue={values?.note ?? undefined} {...invalid(state, "note")} />
       </Field>
       <DialogFooter>
-        <Button type="submit" disabled={pending}>{debt.direction === "owed" ? "Record receipt" : "Record payment"}</Button>
+        <Button type="submit" disabled={pending}>{pending ? "Saving…" : debt.direction === "owed" ? "Record receipt" : "Record payment"}</Button>
       </DialogFooter>
     </form>
   );

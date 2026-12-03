@@ -68,7 +68,7 @@ function Fields({ kind, category, onSaved }: { kind: Category["kind"]; category?
       </fieldset>
       <DialogFooter>
         <Button type="submit" disabled={pending}>
-          {category ? "Save" : "Add category"}
+          {pending ? "Saving…" : category ? "Save" : "Add category"}
         </Button>
       </DialogFooter>
     </form>

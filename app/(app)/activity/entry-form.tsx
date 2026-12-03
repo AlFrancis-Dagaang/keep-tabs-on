@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
 import { CategoryIcon } from "@/components/category-icon";
 import { ChoiceSheet } from "@/components/choice-sheet";
 import { FormSheetContent, useBackToClose } from "@/components/form-sheet";
 import { useMoney } from "@/components/currency-provider";
 import { ArrowRight, ChevronDown, ChevronLeft, Pencil, Plus, Trash2, Wallet } from "lucide-react";
+import { FinishedScreen } from "@/components/finished-screen";
 import { heroBlend } from "@/components/hero-block";
 import { Tile } from "@/components/icon-card";
 import { Button } from "@/components/ui/button";
@@ -17,7 +19,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrig
 import type { Category, Transaction } from "@/db/schema";
 import { setAsideOf, toInput } from "@/lib/money";
 import { usePhone } from "@/lib/use-phone";
-import { deleteEntry, editPayment, saveEntry, type FormState } from "./actions";
+import { deleteEntry, editPayment, saveEntry, type FormState, type Saved } from "./actions";
 
 type Options = {
   accounts: { id: string; name: string; balance: number }[];
@@ -34,12 +36,25 @@ const phoneSheet = "inset-0 top-0 left-0 flex h-dvh max-h-none w-full max-w-none
 /** "Add entry" with no entry; "Edit" with one. `floating` swaps the button for the round + that hovers over every phone page. */
 export function EntryForm({ entry, floating, ...options }: Options & { entry?: EditableEntry; floating?: boolean }) {
   const [open, setOpen] = useState(false);
-  useBackToClose(open, setOpen);
+  const [done, setDone] = useState<Saved>(); // a new entry's finished screen replaces the form until the owner acts
+  const [round, setRound] = useState(0); // "Add another" remounts the form clean
+  const close = (next: boolean) => {
+    setOpen(next);
+    if (!next) setDone(undefined);
+  };
+  useBackToClose(open, close);
   const phone = usePhone();
+  const router = useRouter();
+  // Closing a phone sheet runs history.back(), which would undo a push made at the same moment, so the push waits for it.
+  const view = (href: string) => {
+    if (phone) window.addEventListener("popstate", () => setTimeout(() => router.push(href)), { once: true });
+    else router.push(href);
+    close(false);
+  };
   const title = entry ? "Edit entry" : "Add entry";
   const description = entry ? "Change this entry. The account balances follow." : "Money in, money out, or a move between your accounts.";
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={close}>
       <DialogTrigger asChild>
         {floating ? (
           <Button size="icon" aria-label="Add entry" className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-20 size-14 rounded-full shadow-lg md:hidden">
@@ -52,7 +67,26 @@ export function EntryForm({ entry, floating, ...options }: Options & { entry?: E
           </Button>
         )}
       </DialogTrigger>
-      {phone ? (
+      {done ? (
+        <DialogContent showCloseButton={false} className={phone ? phoneSheet : undefined} onOpenAutoFocus={(event) => event.preventDefault()}>
+          <DialogTitle className="sr-only">Entry added</DialogTitle>
+          <DialogDescription className="sr-only">Your new entry was saved.</DialogDescription>
+          <FinishedScreen
+            headline={done.headline}
+            amount={done.amount}
+            chip={done.chip}
+            figures={[...done.balances.map((balance) => ({ label: `${balance.name} now`, value: balance.now })), ...(done.category ? [{ label: "Category", value: done.category }] : [])]}
+            blocks={12}
+            onDone={() => close(false)}
+            onView={() => view(`/activity?from=${done.date}&to=${done.date}`)}
+            onAnother={() => {
+              setDone(undefined);
+              setRound(round + 1);
+            }}
+            href={`/activity?from=${done.date}&to=${done.date}`}
+          />
+        </DialogContent>
+      ) : phone ? (
         // The amount takes focus itself (autoFocus on an Add), so the dialog doesn't move it to the first button.
         <DialogContent showCloseButton={false} className={phoneSheet} onOpenAutoFocus={entry ? undefined : (event) => event.preventDefault()}>
           <DialogHeader className="flex-row items-center gap-2 px-2 pt-3 pb-1">
@@ -62,7 +96,7 @@ export function EntryForm({ entry, floating, ...options }: Options & { entry?: E
             <DialogTitle className="font-serif text-lg font-medium">{title}</DialogTitle>
           </DialogHeader>
           <DialogDescription className="sr-only">{description}</DialogDescription>
-          <PhoneFields {...options} entry={entry} onSaved={() => setOpen(false)} />
+          <PhoneFields key={round} {...options} entry={entry} onSaved={(saved) => (saved ? setDone(saved) : close(false))} />
         </DialogContent>
       ) : (
         <DialogContent>
@@ -70,7 +104,7 @@ export function EntryForm({ entry, floating, ...options }: Options & { entry?: E
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription>{description}</DialogDescription>
           </DialogHeader>
-          <Fields {...options} entry={entry} onSaved={() => setOpen(false)} />
+          <Fields key={round} {...options} entry={entry} onSaved={(saved) => (saved ? setDone(saved) : close(false))} />
         </DialogContent>
       )}
     </Dialog>
@@ -78,7 +112,7 @@ export function EntryForm({ entry, floating, ...options }: Options & { entry?: E
 }
 
 // Lives inside DialogContent, which unmounts on close, so each open starts with a clean form.
-function Fields({ accounts, categories, today, setAsideItems, entry, onSaved }: Options & { entry?: EditableEntry; onSaved: () => void }) {
+function Fields({ accounts, categories, today, setAsideItems, entry, onSaved }: Options & { entry?: EditableEntry; onSaved: (saved?: Saved) => void }) {
   const { symbol } = useMoney();
   const [saved, action, pending] = useActionState(saveEntry, {});
   // Until a save fails, the form shows the entry being edited; after one, what was typed.
@@ -89,8 +123,15 @@ function Fields({ accounts, categories, today, setAsideItems, entry, onSaved }: 
   const [type, setType] = useState<Transaction["type"]>(entry?.type ?? "expense");
   const [toOther, setToOther] = useState(!!entry?.toName); // a transfer to someone outside your accounts
   const [setAside, setSetAside] = useState((saved.values?.setAside ?? (entry && linkOf(entry))) || "");
+  const [lastId] = useState(() => (entry ? "" : lastAccount(accounts)));
   useEffect(() => {
-    if (saved.ok) onSaved();
+    if (!saved.ok) return;
+    if (saved.saved) {
+      try {
+        localStorage.setItem(LAST_ACCOUNT, saved.saved.accountId);
+      } catch {}
+    }
+    onSaved(saved.saved);
   }, [saved, onSaved]);
 
   const kind = type === "income" ? "income" : "spending";
@@ -111,7 +152,7 @@ function Fields({ accounts, categories, today, setAsideItems, entry, onSaved }: 
           </SelectContent>
         </Select>
       </Field>
-      <AccountSelect label={type === "transfer" ? "From" : "Account"} name="accountId" accounts={accounts} state={state} />
+      <AccountSelect label={type === "transfer" ? "From" : "Account"} name="accountId" accounts={accounts} state={state} fallback={lastId} />
       {type === "transfer" ? (
         <>
           <AccountSelect label="To" name="toAccountId" accounts={accounts} state={state} other={{ chosen: toOther, onChange: setToOther, name: state.values?.toName }} />
@@ -154,7 +195,7 @@ function Fields({ accounts, categories, today, setAsideItems, entry, onSaved }: 
         <Input id="note" name="note" defaultValue={state.values?.note} {...invalid(state, "note")} />
       </Field>
       <DialogFooter>
-        <Button type="submit" disabled={pending}>{entry ? "Save changes" : "Add entry"}</Button>
+        <Button type="submit" disabled={pending}>{pending ? "Saving…" : entry ? "Save changes" : "Add entry"}</Button>
       </DialogFooter>
     </form>
   );
@@ -200,7 +241,7 @@ function lastAccount(accounts: Options["accounts"]) {
 
 // The phone form: same fields and the same saveEntry as Fields, but the choices are big buttons that open bottom sheets.
 // Lives inside DialogContent, which unmounts on close, so each open starts with a clean form.
-function PhoneFields({ accounts, categories, today, setAsideItems, entry, onSaved }: Options & { entry?: EditableEntry; onSaved: () => void }) {
+function PhoneFields({ accounts, categories, today, setAsideItems, entry, onSaved }: Options & { entry?: EditableEntry; onSaved: (saved?: Saved) => void }) {
   const { symbol, money } = useMoney();
   const [saved, action, pending] = useActionState(saveEntry, {});
   const state: FormState = { ...saved, values: saved.values ?? (entry && {
@@ -221,7 +262,7 @@ function PhoneFields({ accounts, categories, today, setAsideItems, entry, onSave
         localStorage.setItem(LAST_ACCOUNT, accountId);
       } catch {}
     }
-    onSaved();
+    onSaved(saved.saved);
   }, [saved, onSaved, entry, accountId]);
 
   const kind = type === "income" ? "income" : "spending";
@@ -342,7 +383,7 @@ function PhoneFields({ accounts, categories, today, setAsideItems, entry, onSave
         </div>
       </div>
       <div className="border-t bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <Button type="submit" size="lg" className="h-14 w-full rounded-xl text-base font-semibold" disabled={pending}>{entry ? "Save changes" : "Add entry"}</Button>
+        <Button type="submit" size="lg" className="h-14 w-full rounded-xl text-base font-semibold" disabled={pending}>{pending ? "Saving…" : entry ? "Save changes" : "Add entry"}</Button>
       </div>
     </form>
   );
@@ -373,8 +414,8 @@ function linkOf(entry: Parameters<typeof setAsideOf>[0]) {
 }
 
 // With `other`, the list ends in "Someone else…", which swaps the account for a free-text name (the select then sends nothing).
-function AccountSelect({ label, name, accounts, state, other }: {
-  label: string; name: "accountId" | "toAccountId"; accounts: Options["accounts"]; state: FormState;
+function AccountSelect({ label, name, accounts, state, other, fallback }: {
+  label: string; name: "accountId" | "toAccountId"; accounts: Options["accounts"]; state: FormState; fallback?: string; // fallback: the account to start on when nothing was typed
   other?: { chosen: boolean; onChange: (chosen: boolean) => void; name?: string };
 }) {
   const { money } = useMoney();
@@ -382,7 +423,7 @@ function AccountSelect({ label, name, accounts, state, other }: {
     <Field label={label} name={name} state={state}>
       <Select
         name={other?.chosen ? undefined : name}
-        defaultValue={(other?.chosen ? OTHER : state.values?.[name]) || undefined}
+        defaultValue={(other?.chosen ? OTHER : state.values?.[name] || fallback) || undefined}
         onValueChange={other && ((value) => other.onChange(value === OTHER))}
       >
         <SelectTrigger id={name} className="w-full" {...invalid(state, name)}>
@@ -461,7 +502,7 @@ function PaymentFields({ payment, accounts, accountLabel, paidToLabel, amountLoc
         <DialogClose asChild>
           <Button type="button" variant="secondary">Cancel</Button>
         </DialogClose>
-        <Button type="submit" disabled={pending}>Save</Button>
+        <Button type="submit" disabled={pending}>{pending ? "Saving…" : "Save"}</Button>
       </DialogFooter>
     </form>
   );

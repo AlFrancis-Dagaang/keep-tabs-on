@@ -85,7 +85,7 @@ function BillFields({ today, bill, onSaved }: { today: string; bill?: EditableBi
         <Input id="note" name="note" defaultValue={values?.note ?? bill?.note ?? undefined} {...invalid(state, "note")} />
       </Field>
       <DialogFooter>
-        <Button type="submit" disabled={pending}>{bill ? "Save bill" : "Add bill"}</Button>
+        <Button type="submit" disabled={pending}>{pending ? "Saving…" : bill ? "Save bill" : "Add bill"}</Button>
       </DialogFooter>
     </form>
   );
@@ -147,7 +147,7 @@ function PayFields({ bill, accounts, today, onSaved }: { bill: { id: string; lef
         <Input id="note" name="note" defaultValue={values?.note ?? undefined} {...invalid(state, "note")} />
       </Field>
       <DialogFooter>
-        <Button type="submit" disabled={pending}>Record payment</Button>
+        <Button type="submit" disabled={pending}>{pending ? "Saving…" : "Record payment"}</Button>
       </DialogFooter>
     </form>
   );

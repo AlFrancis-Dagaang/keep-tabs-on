@@ -55,7 +55,7 @@ function Fields({ category, onSaved }: { category: Limit; onSaved: () => void })
       </div>
       <DialogFooter>
         <Button type="submit" disabled={pending}>
-          Save limit
+          {pending ? "Saving…" : "Save limit"}
         </Button>
       </DialogFooter>
     </form>

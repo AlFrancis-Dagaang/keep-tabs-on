@@ -7,7 +7,7 @@ import { bills, categories, debts, goals, installments, transactions } from "@/d
 import { getUserId } from "@/lib/auth/server";
 import { loadBalances } from "@/lib/balances";
 import { withUser } from "@/lib/db";
-import { balancesAfterEdit, installmentDueAfterRemove, isLinked, maxPaymentAmount, parseMoney, previousDueDate } from "@/lib/money";
+import { balancesAfterEdit, formatDate, installmentDueAfterRemove, isLinked, maxPaymentAmount, parseMoney, previousDueDate } from "@/lib/money";
 import { getMoney } from "@/lib/settings";
 
 const fields = ["type", "accountId", "toAccountId", "toName", "categoryId", "amount", "date", "payee", "note", "setAside", "paidTo"] as const;
@@ -17,7 +17,11 @@ export type FormState = {
   ok?: boolean;
   errors?: Partial<Record<Field, string>>;
   values?: Record<Field, string>; // refills the form after React resets it
+  saved?: Saved; // what a new entry did, for the finished screen
 };
+
+/** Strings already formatted: the finished screen only shows them. `date` stays YYYY-MM-DD for the "View in Activity" link. */
+export type Saved = { accountId: string; headline: string; amount: string; chip: string; date: string; balances: { name: string; now: string }[]; category?: string };
 
 const amount = z.string().transform((value, ctx) => {
   const centavos = parseMoney(value);
@@ -60,6 +64,8 @@ export async function saveEntry(_: FormState, formData: FormData): Promise<FormS
   }
 
   const { setAside, ...entry } = { setAside: "", ...parsed.data };
+  let saved: Saved | undefined;
+  let categoryName: string | undefined;
   const errors = await withUser(userId, async (tx): Promise<FormState["errors"]> => {
     const { accounts, entries, balance } = await loadBalances(tx, userId, { lock: true });
     if (id) {
@@ -74,9 +80,10 @@ export async function saveEntry(_: FormState, formData: FormData): Promise<FormS
     if (entry.type === "transfer") {
       if (entry.toAccountId && !accounts.some((account) => account.id === entry.toAccountId)) return { toAccountId: "Pick the account it goes to." };
     } else {
-      const [category] = await tx.select({ kind: categories.kind }).from(categories)
+      const [category] = await tx.select({ kind: categories.kind, name: categories.name }).from(categories)
         .where(and(eq(categories.id, entry.categoryId), eq(categories.userId, userId)));
       if (category?.kind !== (entry.type === "income" ? "income" : "spending")) return { categoryId: "Pick a category." };
+      categoryName = category.name;
     }
     const [kind, itemId] = setAside.split(":");
     const table = { bill: bills, debt: debts, installment: installments, goal: goals }[kind as "bill"];
@@ -103,11 +110,25 @@ export async function saveEntry(_: FormState, formData: FormData): Promise<FormS
         return { amount: `Only ${money(balance(from.id)!)} in ${from.name}.` };
       }
       await tx.insert(transactions).values({ userId, ...row });
+      const to = entry.type === "transfer" ? accounts.find((account) => account.id === entry.toAccountId) : undefined;
+      const sign = { income: "+", expense: "−", transfer: "" }[entry.type];
+      saved = {
+        accountId: from.id,
+        headline: entry.type === "transfer" ? "Moved" : "Added",
+        amount: `${sign}${money(entry.amount)}`,
+        chip: `${from.name}${to ? ` → ${to.name}` : entry.type === "transfer" ? ` → ${entry.toName}` : ""} · ${formatDate(entry.date)}`,
+        date: entry.date,
+        balances: [
+          { name: from.name, now: money(balance(from.id)! + (entry.type === "income" ? entry.amount : -entry.amount)) },
+          ...(to ? [{ name: to.name, now: money(balance(to.id)! + entry.amount) }] : []),
+        ],
+        category: categoryName,
+      };
     }
   });
   if (errors) return { values, errors };
   refresh();
-  return { ok: true };
+  return { ok: true, saved };
 }
 
 const paymentInput = z.object({

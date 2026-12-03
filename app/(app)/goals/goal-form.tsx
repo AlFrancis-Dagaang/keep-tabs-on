@@ -66,7 +66,7 @@ function GoalFields({ today, goal, onSaved }: { today: string; goal?: EditableGo
         <Input id="note" name="note" defaultValue={values?.note ?? goal?.note ?? undefined} {...invalid(state, "note")} />
       </Field>
       <DialogFooter>
-        <Button type="submit" disabled={pending}>{goal ? "Save goal" : "Create goal"}</Button>
+        <Button type="submit" disabled={pending}>{pending ? "Saving…" : goal ? "Save goal" : "Create goal"}</Button>
       </DialogFooter>
     </form>
   );

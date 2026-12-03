@@ -119,7 +119,7 @@ function Fields({ account, onSaved }: { account?: AccountRow; onSaved: () => voi
       </div>
       <DialogFooter>
         <Button type="submit" disabled={pending}>
-          {account ? "Save" : "Add account"}
+          {pending ? "Saving…" : account ? "Save" : "Add account"}
         </Button>
       </DialogFooter>
     </form>

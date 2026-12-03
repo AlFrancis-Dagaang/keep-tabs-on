@@ -70,7 +70,7 @@ function Fields({ today, installment, onSaved }: { today: string; installment?: 
         <Input id="note" name="note" defaultValue={values?.note ?? installment?.note ?? undefined} {...invalid(state, "note")} />
       </Field>
       <DialogFooter>
-        <Button type="submit" disabled={pending}>{installment ? "Save installment" : "Add installment"}</Button>
+        <Button type="submit" disabled={pending}>{pending ? "Saving…" : installment ? "Save installment" : "Add installment"}</Button>
       </DialogFooter>
     </form>
   );
@@ -128,7 +128,7 @@ function PayFields({ installment, accounts, today, onSaved }: { installment: { i
       </Field>
       {state.errors?.installmentId && <p role="alert" className="text-sm text-destructive">{state.errors.installmentId}</p>}
       <DialogFooter>
-        <Button type="submit" disabled={pending}>Record payment</Button>
+        <Button type="submit" disabled={pending}>{pending ? "Saving…" : "Record payment"}</Button>
       </DialogFooter>
     </form>
   );
