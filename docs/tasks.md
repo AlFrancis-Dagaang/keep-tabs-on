@@ -236,3 +236,16 @@ Status: todo
 Status: todo
 - [ ] Accounts, Bills, Goals, Debts, Installments, Budget, Insights, Set aside and Settings get the same phone hero block and icon cards as T-28, matching `prototypes/mobile-cards.html`. Desktop and all data logic unchanged
 - [ ] Planned after T-28 is looked at on a real phone, so what is learned there shapes this
+
+## T-30: UX-laws polish: finished screens, faster feedback, fewer choices
+Status: todo
+- [ ] A. Entry done: after Add entry saves, the full-screen phone sheet (and the desktop dialog) turns into a finished screen matching `prototypes/saved-notice.html` (approved): clay hero with a check, "Added −₱250.00", account and date, the account's new balance (a transfer shows both accounts), and the pixel blocks filling once. It stays until the owner acts: Done (the one strong button), Add another (a clean form on the same account) and View in Activity (that day). The back gesture acts as Done. Edit closes as today
+- [ ] A. Saving label: every form's submit button says "Saving…" while pending and stays locked
+- [ ] A. Insights button: the floating Insights button is removed from phones; Insights stays in the More sheet and the sidebar. The + is the only floating button. This reverses the T-27 follow-up (recorded as a decision)
+- [ ] B. Payment done: Record payment on a bill, a debt or an installment ends on the same kind of finished screen (what was paid, what is left, the real progress bar, "paid off" or "cycle complete" when it is, View and Done)
+- [ ] C. Loading shape: the page fallback shows the shape of the page (phone: a hero block and card rows; desktop: header and table rows) instead of an empty page with a centred bar; the 12-block loading bar is removed (the blocks stay for real progress bars)
+- [ ] D. Fewer choices: the desktop sidebar shows 4 daily links, one collapsible "Plan ahead" row (Installments, Goals, Debts, Budget, Set aside; opens by itself on those pages), Insights and Settings (the phone tab bar and More sheet are unchanged), and Activity has an always-visible search field above the filters that matches payee, note and category and works with the type and date filters
+- [ ] E. Review: the pages not yet reviewed are checked against the nine UX laws at 390px and desktop and the findings are written in the plan; fixes are planned only after the owner picks from them
+- [ ] F. Make it stick: `CLAUDE.md` carries a rule that UI tasks are checked against the nine UX questions in the plan and before `/validate`
+- [ ] Unchanged throughout: Activity's default range (today), every server action's validation, locking and balance math, schema and migrations, and the desktop layout apart from what each phase names
+- [ ] After each phase: `pnpm lint`, `pnpm build` and `pnpm test` pass; `docs/design.md` describes what the phase changed; looked at signed in on dev at 390px and desktop

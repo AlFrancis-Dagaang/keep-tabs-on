@@ -1,0 +1,65 @@
+<!doctype html>
+<!-- Covers: T-30. Throwaway mock of the finished screen after Add entry saves. Phone: the full-screen Add entry sheet turns into a full-screen "done" moment (clay hero, what changed, what it did to the balance, pixel blocks filling once) and stays until Done. Desktop: the same content inside the Add entry dialog. Edit is not shown: an edit closes as today (the change itself is the confirmation). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>T-30 prototype: entry added screen</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Source+Serif+4:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#faf9f5;--surface:#fff;--raised:#f0eee6;--line:#e3e1d8;--fg:#1f1e1c;--muted:#6e6b63;--clay:#c96442;--green:#0F7A47}
+@media (prefers-color-scheme:dark){:root{--bg:#1f1f1e;--surface:#262624;--raised:#30302e;--line:#3a3a37;--fg:#eceae3;--muted:#a3a19a;--green:#4CC38A}}
+body[data-theme=dark]{--bg:#1f1f1e;--surface:#262624;--raised:#30302e;--line:#3a3a37;--fg:#eceae3;--muted:#a3a19a;--green:#4CC38A}
+body[data-theme=light]{--bg:#faf9f5;--surface:#fff;--raised:#f0eee6;--line:#e3e1d8;--fg:#1f1e1c;--muted:#6e6b63;--green:#0F7A47}
+.theme{width:100%;display:flex;gap:8px;justify-content:center;align-items:center;font-size:14px;color:#444}
+.theme button{height:40px;padding:0 16px;border-radius:20px;border:1px solid #0003;background:#fff8;font:500 14px "Instrument Sans";cursor:pointer}
+.theme button.on{background:#111;color:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:#cfc9bb;font-family:"Instrument Sans",system-ui,sans-serif;color:var(--fg);display:flex;gap:32px;justify-content:center;align-items:flex-start;padding:24px;flex-wrap:wrap}
+.col{display:flex;flex-direction:column;align-items:center;gap:8px}
+.col h2{font:500 14px "Instrument Sans";margin:0;color:#444}
+.note{max-width:375px;font-size:13px;color:#444;margin:0}
+.phone{width:375px;height:760px;background:var(--bg);border-radius:36px;border:8px solid #111;position:relative;overflow:hidden;display:flex;flex-direction:column}
+/* the hero: same clay blend as the app's HeroBlock */
+.hero{background-image:radial-gradient(circle at 88% 0%,rgba(255,255,255,.28),transparent 55%),linear-gradient(135deg,#d9795a 0%,#c96442 55%,#a8472b 100%);color:#fff;border-radius:0 0 28px 28px;padding:44px 20px 28px;text-align:center}
+.tick{width:64px;height:64px;border-radius:50%;background:#fff3;display:grid;place-items:center;margin:0 auto 14px;font-size:32px;animation:pop .4s both}
+.hero .label{font-size:14px;opacity:.9}
+.hero .amt{font:500 46px/1.05 "Source Serif 4",serif;font-variant-numeric:tabular-nums;margin:4px 0 10px}
+.chip{display:inline-block;background:#fff3;border-radius:999px;padding:5px 12px;font-size:13px}
+.body{flex:1;padding:20px 16px 0;display:grid;align-content:start;gap:10px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.card small{color:var(--muted);font-size:13px;display:block}
+.card b{font:500 24px "Source Serif 4",serif;font-variant-numeric:tabular-nums}
+.px{display:flex;gap:3px;margin-top:10px}
+.px i{width:11px;height:11px;background:#8885;animation:pop .3s both}
+.px i.on{background:var(--clay)}
+@keyframes pop{from{transform:scale(0);opacity:0}to{transform:scale(1);opacity:1}}
+@media (prefers-reduced-motion:reduce){.tick,.px i{animation:none}}
+.link{text-align:center;min-height:44px;display:grid;place-items:center;font-size:15px;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+/* pinned at the bottom like the Add entry Save button: one primary, one secondary */
+.foot{border-top:1px solid var(--line);background:var(--bg);padding:12px 16px 20px;display:grid;gap:8px}
+.foot .p{height:56px;border-radius:14px;background:var(--clay);color:#fff;display:grid;place-items:center;font-weight:600;font-size:16px}
+.foot .s{height:48px;border-radius:14px;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;font-weight:500}
+/* desktop dialog */
+.desk{width:720px;height:460px;background:#0007;border-radius:12px;border:6px solid #111;position:relative;overflow:hidden}
+.dlg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:440px;background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px #0008;overflow:hidden}
+.dlg .hero{border-radius:0;padding:28px 20px 22px}
+.dlg .tick{width:52px;height:52px;font-size:26px;margin-bottom:10px}
+.dlg .amt{font-size:38px}
+.dlg .body{padding:16px;grid-template-columns:1fr 1fr}
+.dlg .foot{display:flex;border:0;padding:0 16px 16px;justify-content:flex-end;gap:8px}
+.dlg .foot .p,.dlg .foot .s{height:36px;padding:0 16px;border-radius:8px;font-size:14px}
+</style>
+</head>
+<body data-theme="dark">
+<script>
+const blocks=n=>`<div class="px">${Array.from({length:12},(_,i)=>`<i class="${i<n?"on":""}" style="animation-delay:${150+i*60}ms"></i>`).join("")}</div>`;
+const phone=(title,note,label,amt,chip,cards)=>`<div class="col"><h2>${title}</h2><div class="phone"><div class="hero"><div class="tick">✓</div><div class="label">${label}</div><div class="amt">${amt}</div><span class="chip">${chip}</span></div><div class="body">${cards}<a class="link" href="#">View in Activity</a></div><div class="foot"><div class="p">Done</div><div class="s">Add another</div></div></div><p class="note">${note}</p></div>`;
+document.body.innerHTML=`<div class="theme"><span>Theme:</span><button data-t="light">Light</button><button data-t="dark" class="on">Dark</button></div>`+
+ phone("Phone: expense added","After Save, the full-screen sheet becomes this screen instead of closing. It stays until you act (no timer to race). Clay hero, the check pops in, what changed, what it did to the balance, and the app's 12 pixel blocks fill once. Done is the one strong button and returns you to where you were; Add another reopens a clean form on the same account; View in Activity opens that day. The back gesture acts as Done.","Added","−₱250.00","GCash · Dec 1",`<div class="card"><small>GCash now</small><b>₱1,250.00</b>${blocks(7)}</div><div class="card"><small>Category</small><b style="font:500 17px 'Instrument Sans'">Food</b></div>`)+
+ phone("Phone: transfer","A transfer changes two accounts, so it shows both.","Moved","₱500.00","GCash → Maya · Dec 1",`<div class="card"><small>GCash now</small><b>₱750.00</b></div><div class="card"><small>Maya now</small><b>₱3,100.00</b></div>`)+
+ `<div class="col"><h2>Desktop: inside the dialog</h2><div class="desk"><div class="dlg"><div class="hero"><div class="tick">✓</div><div class="label">Added</div><div class="amt">−₱250.00</div><span class="chip">GCash · Dec 1</span></div><div class="body"><div class="card"><small>GCash now</small><b>₱1,250.00</b>${blocks(7)}</div><div class="card"><small>Category</small><b style="font:500 17px 'Instrument Sans'">Food</b></div></div><div class="foot"><div class="s">View in Activity</div><div class="s">Add another</div><div class="p">Done</div></div></div></div><p class="note" style="max-width:720px">Same screen in the usual centered dialog, so desktop and phone end the same way. Edit is not shown: an edit closes as it does today, because the changed row is the confirmation (and the row can leave the filtered list).</p></div>`;
+document.querySelectorAll(".theme button").forEach(b=>b.onclick=()=>{document.body.dataset.theme=b.dataset.t;document.querySelectorAll(".theme button").forEach(x=>x.classList.toggle("on",x===b))});
+</script>
+</body>
+</html>

@@ -1,0 +1,68 @@
+<!doctype html>
+<!-- Covers: T-30 phase C. Throwaway mock of the page loading state: instead of an empty page with a centred 12-block bar, the page shows its own shape (phone: hero block and card rows; desktop: header, cards and table rows) with a soft shimmer and no progress bar. Before / after side by side. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>T-30 prototype: loading shape</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Source+Serif+4:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#faf9f5;--surface:#fff;--raised:#f0eee6;--line:#e3e1d8;--fg:#1f1e1c;--muted:#6e6b63;--clay:#c96442;--sk:#e9e6dc}
+@media (prefers-color-scheme:dark){:root{--bg:#1f1f1e;--surface:#262624;--raised:#30302e;--line:#3a3a37;--fg:#eceae3;--muted:#a3a19a;--sk:#30302e}}
+body[data-theme=dark]{--bg:#1f1f1e;--surface:#262624;--raised:#30302e;--line:#3a3a37;--fg:#eceae3;--muted:#a3a19a;--sk:#30302e}
+body[data-theme=light]{--bg:#faf9f5;--surface:#fff;--raised:#f0eee6;--line:#e3e1d8;--fg:#1f1e1c;--muted:#6e6b63;--sk:#e9e6dc}
+.theme{width:100%;display:flex;gap:8px;justify-content:center;align-items:center;font-size:14px;color:#444}
+.theme button{height:40px;padding:0 16px;border-radius:20px;border:1px solid #0003;background:#fff8;font:500 14px "Instrument Sans";cursor:pointer}
+.theme button.on{background:#111;color:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:#cfc9bb;font-family:"Instrument Sans",system-ui,sans-serif;color:var(--fg);display:flex;gap:32px;justify-content:center;align-items:flex-start;padding:24px;flex-wrap:wrap}
+.col{display:flex;flex-direction:column;align-items:center;gap:8px}
+.col h2{font:500 14px "Instrument Sans";margin:0;color:#444}
+.note{max-width:375px;font-size:13px;color:#444;margin:0}
+.phone{width:375px;height:700px;background:var(--bg);border-radius:36px;border:8px solid #111;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.body{flex:1;padding:0 16px;overflow:hidden}
+.nav{height:64px;border-top:1px solid var(--line);background:var(--surface);display:grid;grid-template-columns:repeat(5,1fr);font-size:11px;color:var(--muted);text-align:center;align-items:center}
+.nav .on{color:var(--fg);font-weight:600}
+/* skeleton pieces */
+.sk{background:var(--sk);border-radius:12px;position:relative;overflow:hidden}
+.sk::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,#fff3,transparent);transform:translateX(-100%);animation:sh 1.4s infinite}
+@keyframes sh{to{transform:translateX(100%)}}
+@media (prefers-reduced-motion:reduce){.sk::after{animation:none}.px i{animation:none!important}}
+.hero-sk{margin:0 -16px 0;height:190px;border-radius:0 0 28px 28px;background:var(--sk)}
+.row-sk{display:flex;gap:12px;align-items:center;height:64px;border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:0 14px;margin-bottom:8px}
+.row-sk .ic{width:42px;height:42px;border-radius:12px;flex:none}
+.row-sk .tx{flex:1;display:grid;gap:7px}
+.row-sk .tx i{display:block;height:11px;border-radius:6px}
+.row-sk .am{width:64px;height:14px;border-radius:6px}
+.h-sk{height:14px;width:110px;margin:20px 0 10px;border-radius:7px}
+/* the app's 12 blocks, small, running */
+.px{display:flex;gap:3px;justify-content:center;margin:14px 0}
+.px i{width:11px;height:11px;background:#8885;animation:run 1.2s infinite}
+@keyframes run{0%,60%,100%{background:#8885}20%,40%{background:var(--clay)}}
+/* before: empty page, centred bar */
+.before{flex:1;display:grid;place-items:center}
+/* desktop */
+.desk{width:760px;height:520px;background:var(--bg);border-radius:12px;border:6px solid #111;position:relative;overflow:hidden;display:flex}
+.side{width:150px;border-right:1px solid var(--line);background:var(--surface);padding:16px 12px;font-size:14px;color:var(--muted);display:grid;gap:12px;align-content:start}
+.side .on{color:var(--fg);font-weight:600}
+.main{flex:1;padding:24px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}
+.cards .sk{height:84px;border-radius:12px}
+.t-row{display:grid;grid-template-columns:90px 1fr 100px 60px;gap:16px;align-items:center;height:44px;border-bottom:1px solid var(--line)}
+.t-row i{display:block;height:11px;border-radius:6px;background:var(--sk)}
+</style>
+</head>
+<body data-theme="dark">
+<script>
+const nav=on=>`<div class="nav">${["Overview","Accounts","Activity","Bills","More"].map(n=>`<span class="${n===on?"on":""}">${n}</span>`).join("")}</div>`;
+const px=`<div class="px">${Array.from({length:12},(_,i)=>`<i style="animation-delay:${i*100}ms"></i>`).join("")}</div>`;
+const rows=n=>Array.from({length:n},(_,i)=>`<div class="row-sk"><div class="ic sk"></div><div class="tx"><i class="sk" style="width:${60+(i*13)%30}%"></i><i class="sk" style="width:${35+(i*17)%25}%"></i></div><div class="am sk"></div></div>`).join("");
+const phone=(t,note,body,tab="Activity")=>`<div class="col"><h2>${t}</h2><div class="phone"><div class="body">${body}</div>${nav(tab)}</div><p class="note">${note}</p></div>`;
+document.body.innerHTML=`<div class="theme"><span>Theme:</span><button data-t="light">Light</button><button data-t="dark" class="on">Dark</button></div>`+
+ phone("Phone: today","An empty page with a bar in the middle. You know it is working, but not what is coming, and the page jumps when it arrives.",`<div class="before">${px}</div>`)+
+ phone("Phone: with the page's shape","The clay block's place and the cards' places, with a soft shimmer and no progress bar. Same layout as the real page, so nothing jumps when it arrives. The shimmer stops with reduced motion.",`<div class="hero-sk sk"></div><div class="h-sk sk"></div>${rows(5)}`)+
+ `<div class="col"><h2>Desktop: with the page's shape</h2><div class="desk"><div class="side"><span>Overview</span><span>Accounts</span><span class="on">Activity</span><span>Bills</span></div><div class="main"><div class="sk" style="height:30px;width:200px;border-radius:8px"></div><div class="sk" style="height:12px;width:260px;margin-top:10px;border-radius:6px"></div><div class="cards"><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>${Array.from({length:6},()=>`<div class="t-row"><i></i><i></i><i></i><i></i></div>`).join("")}</div></div><p class="note" style="max-width:760px">One component for every page: the page header and the blocks of its content. The first page after sign-in and every Suspense fallback use it, so it is one change in <code>loading-bar.tsx</code>.</p></div>`;
+document.querySelectorAll(".theme button").forEach(b=>b.onclick=()=>{document.body.dataset.theme=b.dataset.t;document.querySelectorAll(".theme button").forEach(x=>x.classList.toggle("on",x===b))});
+</script>
+</body>
+</html>

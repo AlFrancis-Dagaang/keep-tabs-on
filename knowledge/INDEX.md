@@ -65,3 +65,5 @@ One line per file, newest last: `- [Title](path) — one-line hook`
 - [T-18 to T-24](retros/2026-11-18-t18-t24.md) — docs lagging code, production migrations unconfirmed, Set aside added to the brief
 - [T-27](tasks/T-27.md) — Insights: where the money goes this month, by category, with a 6-month trend and a written summary (numbers only, no AI)
 - [T-28](tasks/T-28.md) — Phone cards part 1: category icons, hero block, icon cards on Overview and Activity, Add entry hero
+- [Drop the floating Insights button](decisions/2026-12-03-drop-floating-insights.md) — reverses the T-27 follow-up: the + is the only floating button, Insights stays in More and the sidebar
+- [T-30](tasks/T-30.md) — UX-laws polish in six phases: finished screens after Add entry and payments, "Saving…" labels, page-shaped loading, grouped sidebar and Activity search, a review of the remaining pages, and the rule in CLAUDE.md
