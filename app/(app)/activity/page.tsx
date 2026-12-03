@@ -1,9 +1,9 @@
-import { and, asc, desc, eq, gte, lte, min } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, lte, min, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import Link from "next/link";
 import { Fragment, Suspense } from "react";
 import { cn } from "cn";
-import { ArrowLeftRight } from "lucide-react";
+import { ArrowLeftRight, Search, X } from "lucide-react";
 import { CategoryIcon } from "@/components/category-icon";
 import { HeroBlock } from "@/components/hero-block";
 import { IconCard, Tile } from "@/components/icon-card";
@@ -13,13 +13,14 @@ import { MonthPicker } from "@/components/month-picker";
 import { PageHeader } from "@/components/page-header";
 import { RowActions } from "@/components/row-actions";
 import { TypeFilter } from "@/components/type-filter";
+import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { accounts, categories, transactions, type Transaction } from "@/db/schema";
 import { getUserId } from "@/lib/auth/server";
 import { loadBalances } from "@/lib/balances";
 import { loadSetAsideItems } from "@/lib/set-aside";
 import { withUser } from "@/lib/db";
-import { formatDate, isLinked, monthRange, parseRange, setAsideOf } from "@/lib/money";
+import { formatDate, isLinked, likePattern, monthRange, parseRange, setAsideOf } from "@/lib/money";
 
 import { DeleteEntry, EntryForm } from "./entry-form";
 import { getMoney } from "@/lib/settings";
@@ -27,7 +28,7 @@ import { getMoney } from "@/lib/settings";
 const types: Transaction["type"][] = ["income", "expense", "transfer"];
 const toAccounts = alias(accounts, "to_accounts");
 
-type Search = Promise<{ type?: string; from?: string; to?: string; all?: string }>;
+type Search = Promise<{ type?: string; from?: string; to?: string; all?: string; q?: string }>;
 type Row = Pick<Transaction, "type" | "payee" | "paidTo" | "note" | "toName" | "billId" | "debtId" | "goalId" | "installmentId" | "setAsideBillId" | "setAsideDebtId" | "setAsideGoalId" | "setAsideInstallmentId"> & { setAsideName?: string | null; account: string; toAccount: string | null; category: string | null; categoryIcon: string | null };
 
 const dash = <span className="text-muted-foreground">—</span>;
@@ -71,6 +72,7 @@ async function Activity({ searchParams }: { searchParams: Search }) {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
   const explicit = parseRange(search.from, search.to);
   const all = search.all === "1";
+  const q = search.q?.trim() || undefined;
   // No range in the URL means today; all=1 is how "All dates" is asked for.
   const { from, to } = explicit.from || explicit.to ? explicit : all ? {} : { from: today, to: today };
   const { balances, choices, earliest, rows: found, setAsideItems } = await withUser(userId, async (tx) => ({
@@ -90,7 +92,7 @@ async function Activity({ searchParams }: { searchParams: Search }) {
       .innerJoin(accounts, eq(transactions.accountId, accounts.id))
       .leftJoin(toAccounts, eq(transactions.toAccountId, toAccounts.id))
       .leftJoin(categories, eq(transactions.categoryId, categories.id))
-      .where(and(eq(transactions.userId, userId), type && eq(transactions.type, type), from ? gte(transactions.date, from) : undefined, to ? lte(transactions.date, to) : undefined))
+      .where(and(eq(transactions.userId, userId), type && eq(transactions.type, type), from ? gte(transactions.date, from) : undefined, to ? lte(transactions.date, to) : undefined, q ? or(ilike(transactions.payee, likePattern(q)), ilike(transactions.note, likePattern(q)), ilike(categories.name, likePattern(q))) : undefined))
       .orderBy(desc(transactions.date), desc(transactions.createdAt)),
   }));
   const rows = found.map((row) => {
@@ -98,8 +100,8 @@ async function Activity({ searchParams }: { searchParams: Search }) {
     return { ...row, setAsideName: link && setAsideItems.find((item) => item.value === `${link.kind}:${link.id}`)?.name };
   });
   const isToday = from === today && to === today;
-  const typeHref = (t?: string) => {
-    const query = new URLSearchParams({ ...(t && { type: t }), ...(explicit.from && { from: explicit.from }), ...(explicit.to && { to: explicit.to }), ...(all && { all: "1" }) }).toString();
+  const typeHref = (t?: string, withQ = true) => {
+    const query = new URLSearchParams({ ...(t && { type: t }), ...(explicit.from && { from: explicit.from }), ...(explicit.to && { to: explicit.to }), ...(all && { all: "1" }), ...(withQ && q && { q }) }).toString();
     return query ? `/activity?${query}` : "/activity";
   };
   const cols = columns[type ?? "all"];
@@ -122,13 +124,22 @@ async function Activity({ searchParams }: { searchParams: Search }) {
         </p>
       ) : (
         <>
-          <div className="mb-4 flex gap-2 max-md:[&>button]:flex-1">
+          <div className="mb-4 flex flex-wrap gap-2 max-md:[&>button]:flex-1">
+            <form action="/activity" role="search" className="relative w-full md:w-64">
+              {type && <input type="hidden" name="type" value={type} />}
+              {explicit.from && <input type="hidden" name="from" value={explicit.from} />}
+              {explicit.to && <input type="hidden" name="to" value={explicit.to} />}
+              {all && <input type="hidden" name="all" value="1" />}
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input type="search" name="q" defaultValue={q} aria-label="Search entries" placeholder="Search payee, note or category" className="pr-10 pl-9 max-md:h-11" />
+              {q && <Link href={typeHref(type, false)} aria-label="Clear search" className="absolute top-1/2 right-2 flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-accent"><X className="size-4" /></Link>}
+            </form>
             <TypeFilter items={[undefined, ...types].map((t) => ({ label: t ?? "All types", href: typeHref(t), current: t === type }))} />
-            <MonthPicker path="/activity" today={today} min={earliest ?? today} from={from} to={to} keep={type ? { type } : undefined} defaultsToToday />
+            <MonthPicker path="/activity" today={today} min={earliest ?? today} from={from} to={to} keep={{ ...(type && { type }), ...(q && { q }) }} defaultsToToday />
           </div>
           {rows.length === 0 ? (
             <p className="rounded-xl border bg-surface p-6 text-muted-foreground">
-              {isToday ? `No ${type ? `${type} ` : ""}entries today. Log one with Add entry.` : from || to ? `No ${type ? `${type} ` : ""}entries in this range.` : type ? `No ${type} entries yet. Log one with Add entry.` : "No entries yet. Log one with Add entry."}
+              {q ? `No ${type ? `${type} ` : ""}entries match “${q}”${isToday ? " today" : from || to ? " in this range" : ""}.` : isToday ? `No ${type ? `${type} ` : ""}entries today. Log one with Add entry.` : from || to ? `No ${type ? `${type} ` : ""}entries in this range.` : type ? `No ${type} entries yet. Log one with Add entry.` : "No entries yet. Log one with Add entry."}
             </p>
           ) : (
             <>

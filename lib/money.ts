@@ -255,3 +255,8 @@ export function formatDate(date: string): string {
 export function formatTime(moment: Date): string {
   return timeFormat.format(moment);
 }
+
+/** An ilike pattern that finds q anywhere, treating %, _ and \ in it literally. */
+export function likePattern(q: string): string {
+  return `%${q.trim().replace(/[\\%_]/g, "\\$&")}%`;
+}

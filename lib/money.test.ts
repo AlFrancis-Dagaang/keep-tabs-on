@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type InsightEntry, accountHistory, balanceOf, balancesAfterEdit, billsDueSoon, billStatus, type BudgetExpense, budgetFor, budgetHistory, currencySymbol, type Entry, formatDate, formatMoney, formatTime, installmentDueAfterRemove, isLinked, manilaMonth, maxPaymentAmount, monthChange, monthlyTrend, monthRange, monthTotals, netWorth, nextDueDate, parseMoney, parseRange, previousDueDate, previousMonth, progressBlocks, setAsideOf, spendingByCategory, startingForBalance, toInput } from "./money";
+import { type InsightEntry, accountHistory, balanceOf, balancesAfterEdit, billsDueSoon, billStatus, type BudgetExpense, budgetFor, budgetHistory, currencySymbol, type Entry, formatDate, formatMoney, formatTime, installmentDueAfterRemove, isLinked, likePattern, manilaMonth, maxPaymentAmount, monthChange, monthlyTrend, monthRange, monthTotals, netWorth, nextDueDate, parseMoney, parseRange, previousDueDate, previousMonth, progressBlocks, setAsideOf, spendingByCategory, startingForBalance, toInput } from "./money";
 
 describe("parseMoney", () => {
   it("reads pesos into integer centavos", () => {
@@ -440,5 +440,14 @@ describe("monthlyTrend", () => {
 
   it("crosses a year", () => {
     expect(monthlyTrend("2027-02-01", []).map((t) => t.month)).toEqual(["2026-09-01", "2026-10-01", "2026-11-01", "2026-12-01", "2027-01-01", "2027-02-01"]);
+  });
+});
+
+describe("likePattern", () => {
+  it("wraps the trimmed text in wildcards", () => {
+    expect(likePattern("  jolli ")).toBe("%jolli%");
+  });
+  it("escapes %, _ and backslash so they match literally", () => {
+    expect(likePattern("50%_off\\")).toBe("%50\\%\\_off\\\\%");
   });
 });
