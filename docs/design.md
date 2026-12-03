@@ -4,7 +4,7 @@
 Calm, warm and readable, like the Claude app. Notion-style layout: left sidebar navigation, page title with a short serif description, clean data tables. One playful element: the pixel progress bars.
 
 ## Layout
-- Sidebar: Overview, Accounts, Activity, Recurring bills, Installments, Goals, Debts, Budget, Set aside, Settings, light/dark toggle.
+- Sidebar: Overview, Accounts, Activity and Recurring bills, then a collapsible "Plan ahead" row (Installments, Goals, Debts, Budget, Set aside; it opens by itself on those pages), Insights, Settings, light/dark toggle. The phone tab bar and More sheet list every page as before.
 - Set aside page: one flat table (Kind, Item, Set aside, Out of, Status), biggest first, items with nothing set aside left out; the Total row sums Set aside only. Status is a clay pill ("Ready to pay"; "Full" for goals and for debts owed to you) once Set aside reaches Out of, else "₱X to go". Cards below md. Done goals are left out.
 - Mobile (below 768px): the sidebar becomes a bottom tab bar: Overview, Accounts, Activity, Bills and More, icon over label, the current page's tab lit (Bills on `/bills/[id]` too). More opens a bottom sheet with Installments, Goals, Debts, Budget, Set aside and Settings; it closes when a page is chosen. There is no top bar. Sign out and the theme toggle sit on the Settings page below 768px.
 - Mobile tables: each row is a card (title, labelled fields, amount top right, actions); Overview mini-tables are compact lists. From 768px up they are tables.
@@ -44,7 +44,7 @@ Theme follows the system light/dark setting, with a manual toggle.
 - Completed bars turn clay. Over-budget bars use clay diagonal stripes.
 - When a bill cycle, debt or goal completes, the bar flashes briefly, like clearing a line.
 - Respect reduced-motion settings.
-- Loading: the same 12 blocks, centered, with a clay run moving across them (`LoadingBar`), instead of "Loading…" text.
+- Loading: `LoadingBar` shows the shape of the page (phone: a hero block and card rows; desktop: header, cards and rows) as soft grey blocks that pulse (static under reduced motion). The 12 blocks are only the progress bar and the finished-screen flourish.
 - App icon: 5 blocks in a row, 3 white and 2 darker orange, on clay.
 - Sign-in: a centered card with the icon, the serif name, the tagline and a clay Google button. Sign out sits at the bottom of the sidebar.
 
@@ -52,8 +52,10 @@ Theme follows the system light/dark setting, with a manual toggle.
 - Dates are shown in words, "Jan 2, 2027" (`formatDate`); form date inputs stay native. Rows dated today carry a small "Today" tag. Activity and account history show the logged time as a muted second line.
 - Icons are lucide, 16px, before the text (never instead of it), decorative. Sidebar pages and Add, Edit, Remove and Record payment buttons have one.
 - Removing something says "Remove", never "Delete".
+- Activity search: a field at the top of the filter bar (full width on phones) that matches payee, note and category name, submitted with Enter; it keeps the type and date filters, and a clear ✕ shows while searching. An empty result says what was searched.
 - A submit button says "Saving…" while pending and stays locked; its own label returns after.
 - Finished screen (`components/finished-screen.tsx`): after Add entry saves, the form turns into a clay hero with a check, "Added −₱250.00" ("Moved" for a transfer), account and date, the new balance of each account touched and the 12 blocks filling once. It stays until Done (the one strong button); Add another opens a clean form, View in Activity opens that day, and the back gesture acts as Done. A phone shows it full screen, desktop inside the dialog. Edit still closes straight away.
+- Payment finished screen (`PaidScreen`, same component): after Record payment on a bill, debt or installment it shows what was paid, what is left with the real progress blocks and, when it finishes the bill cycle, debt or installment, a green "Paid in full" / "Paid off" / "Collected in full" card with all 12 blocks. Done closes; the link opens the bill, debt or installment page. Finished installments and debts keep a disabled Record payment button so this screen isn't unmounted by the refresh.
 - Accounts show an icon before the name in lists: a bank logo from a fixed list (BPI, GCash, Maya, UnionBank, GSave, MariBank, files in `public/banks/`), or a colour tile (fixed palette, the first letter of the name), or a generic lucide icon (wallet, landmark, smartphone, banknote) when none is picked. One nullable `icon` text on accounts; no uploads.
 - Month picker: a button with the selected month ("November 2026") opens a year header with arrows, a 4×3 month grid, "This month" and "All dates". Months before the earliest entry or after the current one are dimmed; the current month is underlined. Activity opens on today (the button reads "Today") and its picker also has a "Today" row; "All dates" there is `?all=1`. Other pages open on all dates. Old `from`/`to` links still filter.
 
