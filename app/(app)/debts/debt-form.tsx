@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useState } from "react";
 import { useMoney } from "@/components/currency-provider";
 import { FormSheetContent, useBackToClose } from "@/components/form-sheet";
+import { type Paid, PaidScreen } from "@/components/finished-screen";
 import { announceCompleted, PixelBar, useCompletedFlash } from "@/components/pixel-bar";
 import { Banknote, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -99,28 +100,35 @@ function DebtFields({ today, debt, locked, onSaved }: { today: string; debt?: Ed
 export function PayDebt(props: { debt: { id: string; name: string; left: number; direction: Debt["direction"] }; accounts: Accounts; today: string }) {
   const { money } = useMoney();
   const [open, setOpen] = useState(false);
-  useBackToClose(open, setOpen);
+  const [done, setDone] = useState<Paid>(); // the finished screen replaces the form until the owner acts
+  const close = (next: boolean) => {
+    setOpen(next);
+    if (!next) setDone(undefined);
+  };
+  useBackToClose(open, close);
   const owed = props.debt.direction === "owed";
   // Disabled rather than hidden once paid off: hiding it would unmount the form before it announces the flash.
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={close}>
       <DialogTrigger asChild>
         <Button variant="secondary" size="sm" disabled={props.debt.left === 0}><Banknote />{owed ? "Record receipt" : "Record payment"}</Button>
       </DialogTrigger>
-      <FormSheetContent title={owed ? "Record receipt" : "Record payment"} description={<>{props.debt.name}: {money(props.debt.left)} left to {owed ? "receive" : "pay"}. Partial {owed ? "repayments" : "payments"} are fine.</>}>
-        <PayFields {...props} onSaved={() => setOpen(false)} />
-      </FormSheetContent>
+      {done ? <PaidScreen paid={done} onClose={() => close(false)} /> : (
+        <FormSheetContent title={owed ? "Record receipt" : "Record payment"} description={<>{props.debt.name}: {money(props.debt.left)} left to {owed ? "receive" : "pay"}. Partial {owed ? "repayments" : "payments"} are fine.</>}>
+          <PayFields {...props} onSaved={setDone} />
+        </FormSheetContent>
+      )}
     </Dialog>
   );
 }
 
-function PayFields({ debt, accounts, today, onSaved }: { debt: { id: string; left: number; direction: Debt["direction"] }; accounts: Accounts; today: string; onSaved: () => void }) {
+function PayFields({ debt, accounts, today, onSaved }: { debt: { id: string; left: number; direction: Debt["direction"] }; accounts: Accounts; today: string; onSaved: (saved: Paid) => void }) {
   const { money, symbol } = useMoney();
   const [state, action, pending] = useActionState(payDebt, {});
   useEffect(() => {
-    if (!state.ok) return;
+    if (!state.ok || !state.saved) return;
     if (state.completed) announceCompleted(debt.id);
-    onSaved();
+    onSaved(state.saved);
   }, [state, debt.id, onSaved]);
 
   const values = state.values;

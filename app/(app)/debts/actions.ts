@@ -3,11 +3,12 @@
 import { and, eq, sum } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
+import type { Paid } from "@/components/finished-screen";
 import { debts, transactions } from "@/db/schema";
 import { getUserId } from "@/lib/auth/server";
 import { loadBalances } from "@/lib/balances";
 import { type Tx, withUser } from "@/lib/db";
-import { parseMoney } from "@/lib/money";
+import { formatDate, parseMoney, progressBlocks } from "@/lib/money";
 import { getMoney } from "@/lib/settings";
 
 const debtFields = ["id", "name", "direction", "total", "deadline", "paidBefore", "setAsideBefore", "note"] as const;
@@ -19,6 +20,7 @@ export type FormState = {
   completed?: boolean; // the payment paid the debt off, so the bar flashes
   errors?: Partial<Record<Field, string>>;
   values?: Partial<Record<Field, string>>; // refills the form after React resets it
+  saved?: Paid; // what a payment did, for the finished screen
 };
 
 const amount = z.string().transform((value, ctx) => {
@@ -119,7 +121,22 @@ export async function payDebt(_: FormState, formData: FormData): Promise<FormSta
     await tx.insert(transactions).values({
       userId, type: receiving ? "income" : "expense", amount: payment.amount, date: payment.date, accountId: from.id, debtId: debt.id, payee: debt.name, paidTo: payment.paidTo, note: payment.note,
     });
-    return { ok: true, completed: payment.amount === left };
+    const completed = payment.amount === left;
+    const paidNow = debt.total - left + payment.amount;
+    const verb = receiving ? "received" : "paid";
+    const saved: Paid = {
+      headline: receiving ? "Received" : completed ? "Paid off" : "Paid",
+      amount: `${receiving ? "+" : "−"}${money(payment.amount)}`,
+      chip: `${debt.name} · ${receiving ? "to" : "from"} ${from.name} · ${formatDate(payment.date)}`,
+      figures: [
+        completed
+          ? { label: "Debt", value: receiving ? "Collected in full" : "Paid off", sub: `${money(debt.total)} of ${money(debt.total)} ${verb}` }
+          : { label: `Left to ${receiving ? "receive" : "pay"}`, value: money(debt.total - paidNow), sub: `${money(paidNow)} of ${money(debt.total)} ${verb}` },
+        { label: `${from.name} now`, value: money(balance(from.id)! + (receiving ? payment.amount : -payment.amount)) },
+      ],
+      blocks: progressBlocks(paidNow, debt.total), win: completed, href: `/debts/${debt.id}`, view: `View ${debt.name}`,
+    };
+    return { ok: true, completed, saved };
   });
   if (!result.ok) return { values, ...result };
   refresh();

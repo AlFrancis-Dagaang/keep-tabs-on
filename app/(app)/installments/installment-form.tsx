@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useState } from "react";
 import { FormSheetContent, useBackToClose } from "@/components/form-sheet";
 import { useMoney } from "@/components/currency-provider";
+import { type Paid, PaidScreen } from "@/components/finished-screen";
 import { Banknote, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -76,27 +77,35 @@ function Fields({ today, installment, onSaved }: { today: string; installment?: 
   );
 }
 
-export function PayInstallment(props: { installment: { id: string; name: string; monthlyAmount: number }; accounts: Accounts; today: string }) {
+// `finished` disables the button instead of hiding it, so the last payment's finished screen isn't unmounted by the refresh.
+export function PayInstallment({ finished, ...props }: { installment: { id: string; name: string; monthlyAmount: number }; accounts: Accounts; today: string; finished?: boolean }) {
   const { money } = useMoney();
   const [open, setOpen] = useState(false);
-  useBackToClose(open, setOpen);
+  const [done, setDone] = useState<Paid>(); // the finished screen replaces the form until the owner acts
+  const close = (next: boolean) => {
+    setOpen(next);
+    if (!next) setDone(undefined);
+  };
+  useBackToClose(open, close);
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={close}>
       <DialogTrigger asChild>
-        <Button variant="secondary" size="sm"><Banknote />Record payment</Button>
+        <Button variant="secondary" size="sm" disabled={finished && !done}><Banknote />Record payment</Button>
       </DialogTrigger>
-      <FormSheetContent title="Record payment" description={<>{props.installment.name}: {money(props.installment.monthlyAmount)} a month.</>}>
-        <PayFields {...props} onSaved={() => setOpen(false)} />
-      </FormSheetContent>
+      {done ? <PaidScreen paid={done} onClose={() => close(false)} /> : (
+        <FormSheetContent title="Record payment" description={<>{props.installment.name}: {money(props.installment.monthlyAmount)} a month.</>}>
+          <PayFields {...props} onSaved={setDone} />
+        </FormSheetContent>
+      )}
     </Dialog>
   );
 }
 
-function PayFields({ installment, accounts, today, onSaved }: { installment: { id: string }; accounts: Accounts; today: string; onSaved: () => void }) {
+function PayFields({ installment, accounts, today, onSaved }: { installment: { id: string }; accounts: Accounts; today: string; onSaved: (saved: Paid) => void }) {
   const { money } = useMoney();
   const [state, action, pending] = useActionState(payInstallment, {});
   useEffect(() => {
-    if (state.ok) onSaved();
+    if (state.ok && state.saved) onSaved(state.saved);
   }, [state, onSaved]);
 
   return (

@@ -66,7 +66,7 @@ async function InstallmentDetail({ params, searchParams }: { params: Promise<{ i
         title={installment.name}
         description={`${money(installment.monthlyAmount)} × ${installment.months} · due day ${installment.dueDay} · ${finished ? "Finished" : `Next due ${formatDate(installment.nextDueDate)}${installment.nextDueDate < today ? " · Overdue" : ""}`}${installment.note ? ` · ${installment.note}` : ""}`}
       >
-        {!finished && <PayInstallment installment={installment} accounts={balances.accounts} today={today} />}
+        <PayInstallment installment={installment} accounts={balances.accounts} today={today} finished={finished} />
       </PageHeader>
       <div className="mb-6 rounded-xl border bg-surface p-4">
         <SetAside name={installment.name} amount={installment.setAside} target={installment.monthlyAmount} money={money} nextTarget />

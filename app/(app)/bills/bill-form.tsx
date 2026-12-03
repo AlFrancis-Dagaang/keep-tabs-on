@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useState } from "react";
 import { useMoney } from "@/components/currency-provider";
 import { FormSheetContent, useBackToClose } from "@/components/form-sheet";
+import { type Paid, PaidScreen } from "@/components/finished-screen";
 import { announceCompleted, PixelBar, useCompletedFlash } from "@/components/pixel-bar";
 import { Banknote, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -94,26 +95,33 @@ function BillFields({ today, bill, onSaved }: { today: string; bill?: EditableBi
 export function PayBill(props: { bill: { id: string; name: string; left: number }; accounts: Accounts; today: string }) {
   const { money } = useMoney();
   const [open, setOpen] = useState(false);
-  useBackToClose(open, setOpen);
+  const [done, setDone] = useState<Paid>(); // the finished screen replaces the form until the owner acts
+  const close = (next: boolean) => {
+    setOpen(next);
+    if (!next) setDone(undefined);
+  };
+  useBackToClose(open, close);
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={close}>
       <DialogTrigger asChild>
         <Button variant="secondary" size="sm"><Banknote />Record payment</Button>
       </DialogTrigger>
-      <FormSheetContent title="Record payment" description={<>{props.bill.name}: {money(props.bill.left)} left this cycle. Partial payments are fine.</>}>
-        <PayFields {...props} onSaved={() => setOpen(false)} />
-      </FormSheetContent>
+      {done ? <PaidScreen paid={done} onClose={() => close(false)} /> : (
+        <FormSheetContent title="Record payment" description={<>{props.bill.name}: {money(props.bill.left)} left this cycle. Partial payments are fine.</>}>
+          <PayFields {...props} onSaved={setDone} />
+        </FormSheetContent>
+      )}
     </Dialog>
   );
 }
 
-function PayFields({ bill, accounts, today, onSaved }: { bill: { id: string; left: number }; accounts: Accounts; today: string; onSaved: () => void }) {
+function PayFields({ bill, accounts, today, onSaved }: { bill: { id: string; left: number }; accounts: Accounts; today: string; onSaved: (saved: Paid) => void }) {
   const { money, symbol } = useMoney();
   const [state, action, pending] = useActionState(payBill, {});
   useEffect(() => {
-    if (!state.ok) return;
+    if (!state.ok || !state.saved) return;
     if (state.completed) announceCompleted(bill.id);
-    onSaved();
+    onSaved(state.saved);
   }, [state, bill.id, onSaved]);
 
   const values = state.values;

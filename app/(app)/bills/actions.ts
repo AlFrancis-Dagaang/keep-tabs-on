@@ -3,11 +3,12 @@
 import { and, eq, gt, sql, sum } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
+import type { Paid } from "@/components/finished-screen";
 import { bills, transactions } from "@/db/schema";
 import { getUserId } from "@/lib/auth/server";
 import { loadBalances } from "@/lib/balances";
 import { type Tx, withUser } from "@/lib/db";
-import { nextDueDate, parseMoney } from "@/lib/money";
+import { formatDate, nextDueDate, parseMoney, progressBlocks } from "@/lib/money";
 import { getMoney } from "@/lib/settings";
 
 const billFields = ["id", "name", "amount", "setAsideBefore", "nextDueDate", "repeat", "note"] as const;
@@ -19,6 +20,7 @@ export type FormState = {
   completed?: boolean; // the payment finished the cycle, so the bar flashes
   errors?: Partial<Record<Field, string>>;
   values?: Partial<Record<Field, string>>; // refills the form after React resets it
+  saved?: Paid; // what a payment did, for the finished screen
 };
 
 const amount = z.string().transform((value, ctx) => {
@@ -121,12 +123,27 @@ export async function payBill(_: FormState, formData: FormData): Promise<FormSta
       // The cycle it closes: kept in SQL (a JS Date drops microseconds) so removing this payment can reopen that cycle.
       rolledCycleStart: completed ? sql`(select cycle_start from bills where id = ${bill.id})` : null,
     });
+    const next = nextDueDate(bill.nextDueDate, bill.repeat, bill.dueDay);
     if (completed) {
       // now() is the transaction's start, the same as this payment's created_at, so it counts toward the cycle it closed.
-      await tx.update(bills).set({ nextDueDate: nextDueDate(bill.nextDueDate, bill.repeat, bill.dueDay), cycleStart: sql`now()` })
+      await tx.update(bills).set({ nextDueDate: next, cycleStart: sql`now()` })
         .where(eq(bills.id, bill.id));
     }
-    return { ok: true, completed };
+    const paidNow = bill.amount - left + payment.amount;
+    const account = { label: `${from.name} now`, value: money(balance(from.id)! - payment.amount) };
+    const saved: Paid = {
+      headline: completed ? "Paid in full" : "Paid",
+      amount: `−${money(payment.amount)}`,
+      chip: `${bill.name} · from ${from.name} · ${formatDate(payment.date)}`,
+      figures: [
+        completed
+          ? { label: "This cycle", value: "Complete", sub: `${money(bill.amount)} of ${money(bill.amount)} · next due ${formatDate(next)}` }
+          : { label: "Left this cycle", value: money(bill.amount - paidNow), sub: `${money(paidNow)} of ${money(bill.amount)} paid · due ${formatDate(bill.nextDueDate)}` },
+        account,
+      ],
+      blocks: progressBlocks(paidNow, bill.amount), win: completed, href: `/bills/${bill.id}`, view: `View ${bill.name}`,
+    };
+    return { ok: true, completed, saved };
   });
   if (!result.ok) return { values, ...result };
   refresh();

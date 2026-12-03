@@ -93,8 +93,8 @@ async function Installments() {
                       <PixelBar blocks={progressBlocks(row.paid, row.months)} label={`${row.name}: ${row.paid} of ${row.months} paid`} />
                       <div className="mt-1 text-sm text-muted-foreground tabular-nums">{row.paid} of {row.months} paid</div>
                     </TableCell>
-                    <TableCell data-card="actions" className={`relative z-10 pr-4 text-right whitespace-nowrap${finished ? "" : ""}`}>
-                      {!finished && <PayInstallment installment={row} accounts={balances.accounts} today={today} />}
+                    <TableCell data-card="actions" className="relative z-10 pr-4 text-right whitespace-nowrap">
+                      <PayInstallment installment={row} accounts={balances.accounts} today={today} finished={finished} />
                       <RowActions items={[{ label: "Edit", node: <InstallmentForm today={today} installment={row} /> }, { label: "Remove", node: <DeleteInstallment id={row.id} name={row.name} /> }]} />
                     </TableCell>
                   </TableRow>

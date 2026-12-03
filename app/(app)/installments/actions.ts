@@ -3,11 +3,12 @@
 import { and, count, eq, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
+import type { Paid } from "@/components/finished-screen";
 import { installments, transactions } from "@/db/schema";
 import { getUserId } from "@/lib/auth/server";
 import { loadBalances } from "@/lib/balances";
 import { type Tx, withUser } from "@/lib/db";
-import { nextDueDate, parseMoney } from "@/lib/money";
+import { formatDate, nextDueDate, parseMoney, progressBlocks } from "@/lib/money";
 import { getMoney } from "@/lib/settings";
 
 const fields = ["id", "name", "monthlyAmount", "months", "paidBefore", "setAsideBefore", "nextDueDate", "note"] as const;
@@ -18,6 +19,7 @@ export type FormState = {
   ok?: boolean;
   errors?: Partial<Record<Field, string>>;
   values?: Partial<Record<Field, string>>; // refills the form after React resets it
+  saved?: Paid; // what a payment did, for the finished screen
 };
 
 const whole = (value: string) => (/^\d+$/.test(value.trim()) ? Number(value) : NaN);
@@ -116,11 +118,26 @@ export async function payInstallment(_: FormState, formData: FormData): Promise<
       userId, type: "expense", amount: installment.monthlyAmount, date: payment.date, accountId: from.id,
       installmentId: installment.id, payee: installment.name, paidTo: payment.paidTo, note: payment.note,
     });
-    if (paid + 1 < installment.months) {
-      await tx.update(installments).set({ nextDueDate: nextDueDate(installment.nextDueDate, "monthly", installment.dueDay) })
+    const next = nextDueDate(installment.nextDueDate, "monthly", installment.dueDay);
+    const finished = paid + 1 >= installment.months;
+    if (!finished) {
+      await tx.update(installments).set({ nextDueDate: next })
         .where(eq(installments.id, installment.id));
     }
-    return { ok: true };
+    const done = paid + 1;
+    const saved: Paid = {
+      headline: finished ? "Paid off" : "Paid",
+      amount: `−${money(installment.monthlyAmount)}`,
+      chip: `${installment.name} · from ${from.name} · ${formatDate(payment.date)}`,
+      figures: [
+        finished
+          ? { label: "Installment", value: "Paid off", sub: `${installment.months} of ${installment.months} payments done` }
+          : { label: "Left", value: money((installment.months - done) * installment.monthlyAmount), sub: `${done} of ${installment.months} payments done · next ${formatDate(next)}` },
+        { label: `${from.name} now`, value: money(balance(from.id)! - installment.monthlyAmount) },
+      ],
+      blocks: progressBlocks(done, installment.months), win: finished, href: `/installments/${installment.id}`, view: `View ${installment.name}`,
+    };
+    return { ok: true, saved };
   });
   if (!result.ok) return { values, ...result };
   refresh();
