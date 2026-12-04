@@ -240,7 +240,7 @@ function PhoneFields({ accounts, categories, today, setAsideItems, entry, onSave
   const [categoryId, setCategoryId] = useState(entry?.categoryId ?? "");
   const [setAside, setSetAside] = useState(entry ? linkOf(entry) : "");
   const [amountLength, setAmountLength] = useState(state.values?.amount?.length ?? 0);
-  const [more, setMore] = useState(!!(entry?.payee || entry && linkOf(entry))); // an entry that has them shows them
+  const [more, setMore] = useState(!!entry?.payee); // an entry that has a payee shows it
   useEffect(() => {
     if (!saved.ok) return;
     if (!entry) {
@@ -351,22 +351,22 @@ function PhoneFields({ accounts, categories, today, setAsideItems, entry, onSave
           <Input id="note" name="note" aria-label="Note (optional)" placeholder="Add a note" className="h-12" defaultValue={state.values?.note} {...invalid(state, "note")} />
           {state.errors?.note && <p id="note-error" className="text-sm text-destructive">{state.errors.note}</p>}
         </div>
-        <div className="border-t">
-          <button type="button" aria-expanded={more} onClick={() => setMore(!more)} className="flex min-h-11 w-full items-center justify-between text-sm text-muted-foreground">
-            More: {transfer ? "For (set aside)" : "Payee"}
-            <ChevronDown className={more ? "size-4 rotate-180" : "size-4"} aria-hidden />
-          </button>
-          {/* Hidden, not unmounted, so what was typed is still sent. */}
-          <div className={more ? "grid gap-2 pt-2" : "hidden"}>
-            {transfer ? (
-              <SetAsideField state={state} items={setAsideItems} value={setAside} onChange={setSetAside} />
-            ) : (
+        {transfer ? (
+          <SetAsideField state={state} items={setAsideItems} value={setAside} onChange={setSetAside} />
+        ) : (
+          <div className="border-t">
+            <button type="button" aria-expanded={more} onClick={() => setMore(!more)} className="flex min-h-11 w-full items-center justify-between text-sm text-muted-foreground">
+              More: Payee
+              <ChevronDown className={more ? "size-4 rotate-180" : "size-4"} aria-hidden />
+            </button>
+            {/* Hidden, not unmounted, so what was typed is still sent. */}
+            <div className={more ? "grid gap-2 pt-2" : "hidden"}>
               <Field label="Payee (optional)" name="payee" state={state}>
                 <Input id="payee" name="payee" placeholder={type === "income" ? "Employer" : "Jollibee"} className="h-12" defaultValue={state.values?.payee} {...invalid(state, "payee")} />
               </Field>
-            )}
+            </div>
           </div>
-        </div>
+        )}
       </div>
       <div className="border-t bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <Button type="submit" size="lg" className="h-14 w-full rounded-xl text-base font-semibold" disabled={pending}>{pending ? "Saving…" : entry ? "Save changes" : "Add entry"}</Button>
