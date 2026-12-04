@@ -1,0 +1,134 @@
+<!doctype html>
+<!-- Covers: T-31 (phases A to D). Throwaway mock. A: (1) target shown once on Goals and Debts rows, (2) "left" next to progress on Debts, Installments and the bill detail card, finished wording, (3) Budget history with the latest month open and older months folded, (4) optional row menu (open question 1). B: setup finished screen and the sign-in pending state. C: 44px back link, Currency Saved, goal detail. D: account balance card, Insights figures, net worth card, Budget Totals at 390px. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>T-31 prototype: table fixes</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Source+Serif+4:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#faf9f5;--surface:#fff;--raised:#f0eee6;--line:#e3e1d8;--fg:#1f1e1c;--muted:#6e6b63;--clay:#c96442;--green:#0F7A47;--sec:#efece3}
+body[data-theme=dark]{--bg:#1f1f1e;--surface:#262624;--raised:#30302e;--line:#3a3a37;--fg:#eceae3;--muted:#a3a19a;--green:#4CC38A;--sec:#34342f}
+*{box-sizing:border-box}
+body{margin:0;background:#cfc9bb;font-family:"Instrument Sans",system-ui,sans-serif;color:var(--fg);padding:24px;display:flex;flex-wrap:wrap;gap:32px;justify-content:center;align-items:flex-start}
+.theme{width:100%;display:flex;gap:8px;justify-content:center;align-items:center;font-size:14px;color:#444}
+.theme button{height:40px;padding:0 16px;border-radius:20px;border:1px solid #0003;background:#fff8;font:500 14px "Instrument Sans";cursor:pointer}
+.theme button.on{background:#111;color:#fff}
+.col{display:flex;flex-direction:column;gap:8px;align-items:center}
+.col h2{font:500 14px "Instrument Sans";margin:0;color:#333;max-width:760px;text-align:center}
+.note{max-width:760px;font-size:13px;color:#333;margin:0}
+.panel{width:760px;background:var(--bg);border-radius:12px;border:6px solid #111;padding:20px}
+.phone{width:375px;min-height:620px;background:var(--bg);border-radius:36px;border:8px solid #111;padding:16px;overflow:hidden}
+h1{font:500 26px "Source Serif 4",serif;margin:0 0 4px}
+.sub{color:var(--muted);font-family:"Source Serif 4",serif;margin-bottom:14px}
+table{width:100%;border-collapse:collapse;font-size:14px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+th{text-align:left;padding:8px;font-weight:500;border-bottom:1px solid var(--line)}
+td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+.m{color:var(--muted);font-size:13px}
+.n{font-variant-numeric:tabular-nums}
+.px{display:flex;gap:3px;margin:4px 0}.px i{width:11px;height:11px;background:#8885}.px i.on{background:var(--fg)}.px.win i.on{background:var(--clay)}
+.btn{display:inline-flex;align-items:center;min-height:32px;padding:0 12px;border-radius:8px;background:var(--sec);font-weight:500;font-size:13px}
+.ghost{background:none;color:var(--muted)}
+.new{background:#0F7A4733;border-radius:4px;padding:0 3px}
+.old{text-decoration:line-through;color:var(--muted)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.card .t{display:flex;justify-content:space-between;font-weight:600}
+.card .acts{border-top:1px solid var(--line);margin-top:10px;padding-top:10px;display:flex;gap:8px}
+.dot{width:44px;height:44px;border-radius:50%;display:inline-grid;place-items:center;font-size:20px;color:var(--muted)}
+.tot{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.tot small{color:var(--muted);display:block;font-size:12px}.tot b{font:500 20px "Source Serif 4",serif}
+details{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin-top:10px}
+summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;cursor:pointer;font-weight:500;list-style:none}
+summary::after{content:"▾";color:var(--muted)}details[open] summary::after{content:"▴"}
+.mon{padding:0 14px 12px}
+.mon h3{font:500 16px "Source Serif 4",serif;margin:10px 0 4px}
+.ok{color:var(--green);font-weight:500}
+.tag{display:inline-block;background:var(--sec);border-radius:999px;padding:1px 8px;font-size:12px}
+
+.hero{background-image:radial-gradient(circle at 88% 0%,rgba(255,255,255,.28),transparent 55%),linear-gradient(135deg,#d9795a 0%,#c96442 55%,#a8472b 100%);color:#fff;text-align:center;padding:40px 20px 24px;border-radius:0 0 28px 28px;margin:-16px -16px 14px}
+.hero .tick{width:56px;height:56px;border-radius:50%;background:#fff3;display:grid;place-items:center;margin:0 auto 10px;font-size:28px}
+.hero .amt{font:500 42px/1.05 "Source Serif 4",serif;margin:4px 0 8px}.hero .chip{display:inline-block;background:#fff3;border-radius:999px;padding:4px 12px;font-size:13px}
+.big{display:block;width:100%;min-height:56px;border-radius:14px;background:var(--clay);color:#fff;display:grid;place-items:center;font-weight:600;margin-top:12px}
+.back{display:inline-flex;align-items:center;min-height:44px;font-size:14px;color:var(--muted)}
+.back.small{min-height:20px;outline:1px dashed #c33}
+.bal{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+.bal small{color:var(--muted);display:block;font-size:13px}.bal b{font:500 34px "Source Serif 4",serif;font-variant-numeric:tabular-nums}
+.stat{display:grid;gap:2px}.cmp{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+.chart{display:flex;height:90px;align-items:flex-end;gap:10px;padding:8px 0}.chart div{flex:1;display:flex;gap:2px;align-items:flex-end;justify-content:center}
+.chart i{width:12px;background:var(--fg);display:block}.chart i.s{background:var(--clay)}
+</style>
+</head>
+<body data-theme="light">
+<div class="theme"><span>Theme:</span><button data-t="light" class="on">Light</button><button data-t="dark">Dark</button></div>
+
+<!-- 1 + 2: Debts desktop -->
+<div class="col"><h2>1 + 2. Debts, desktop: target once, and what's left</h2>
+<div class="panel"><h1>Debts</h1><div class="sub">What you owe, what you're owed, and how much is left.</div>
+<table><tr><th>Debt</th><th>Type</th><th>Deadline</th><th>Progress</th><th></th></tr>
+<tr><td><b>BPI credit card</b><div class="m n old">₱20,000.00</div><div class="m">Statement Dec</div></td><td>You owe</td><td class="n">Jan 15, 2027</td>
+ <td><div class="px">__8__</div><div class="m n">₱12,000.00 of ₱20,000.00 paid<span class="new"> · ₱8,000.00 left to pay</span></div></td><td><span class="btn">Record payment</span> <span class="btn ghost">Edit</span> <span class="btn ghost">Remove</span></td></tr>
+<tr><td><b>Mom</b><div class="m n old">₱5,000.00</div></td><td>Owed to you</td><td class="n">Dec 20, 2026</td>
+ <td><div class="px">__3__</div><div class="m n">₱2,000.00 of ₱5,000.00 received<span class="new"> · ₱3,000.00 left to receive</span></div></td><td><span class="btn">Record receipt</span> <span class="btn ghost">Edit</span> <span class="btn ghost">Remove</span></td></tr>
+<tr><td><b>Laptop loan</b><div class="m n old">₱30,000.00</div></td><td>You owe</td><td class="n">Nov 30, 2026</td>
+ <td><div class="px win">__12__</div><div class="m n">₱30,000.00 of ₱30,000.00 paid<span class="new"> · Paid off</span></div></td><td><span class="btn" style="opacity:.5">Record payment</span> <span class="btn ghost">Edit</span> <span class="btn ghost">Remove</span></td></tr></table></div>
+<p class="note">Struck-through grey = the line that goes (the target under the name, already in the "of" line). Green = the new words. A finished debt says "Paid off" (or "Collected" if it was owed to you) instead of "₱0.00 left". Goals lose the same duplicate line and keep "₱X of ₱Y".</p></div>
+
+<!-- 2: phone installments + bill detail -->
+<div class="col"><h2>2. Phone: Installments card and the bill detail card</h2>
+<div class="phone"><h1>Installments</h1><div class="sub">Monthly payments with an end.</div>
+<div class="card"><div class="t"><span>Phone plan</span><span class="n">₱1,499.00</span></div><div class="m n">₱1,499.00 × 14 = ₱20,986.00</div><div class="m">Next due Jan 1, 2027</div>
+ <div class="px" style="margin-top:8px">__3__</div><div class="m n">3 of 14 paid<span class="new"> · 11 left</span></div><div class="acts"><span class="btn" style="min-height:44px">Record payment</span><span class="btn ghost" style="min-height:44px">Edit</span><span class="btn ghost" style="min-height:44px">Remove</span></div></div>
+<div class="card"><div class="t"><span>Old laptop</span><span class="tag">Finished</span></div><div class="m n">₱2,000.00 × 6 = ₱12,000.00</div><div class="px win" style="margin-top:8px">__12__</div><div class="m n">6 of 6 paid</div></div>
+<h2 style="margin:16px 0 8px;text-align:left">Bill detail (Rent)</h2>
+<div class="card"><div class="px">__4__</div><div class="m n" style="color:var(--fg)">₱3,000.00 of ₱8,000.00 this cycle<span class="new"> · ₱5,000.00 left</span></div></div>
+<div class="card"><div class="px win">__12__</div><div class="m n" style="color:var(--fg)">₱8,000.00 of ₱8,000.00 this cycle<span class="new ok"> · Complete this cycle</span></div></div></div>
+<p class="note" style="max-width:375px">The "left" text sits in the existing progress line, in the same cell, so the card layout is unchanged. The installment count is in payments ("11 left"), not pesos, as the plan says.</p></div>
+
+<!-- 3: budget history -->
+<div class="col"><h2>3. Budget, phone: History keeps the latest month open</h2>
+<div class="phone"><h1>Budget</h1><h3 style="font:500 18px 'Source Serif 4',serif;margin:8px 0">History</h3>
+<div class="mon" style="padding:0"><h3 style="margin:0 0 4px">November 2026</h3><div class="tot"><div><small>Budget</small><b>₱20,000</b></div><div><small>Spent</small><b>₱17,450</b></div><div><small>Saved</small><b>₱2,550</b></div></div><div class="m">Category table as today</div></div>
+<details open><summary>Earlier months (2)</summary><div class="mon"><div class="m" style="padding:6px 0">Tap to fold. Each month inside looks as it does today:</div><h3>October 2026</h3><div class="tot" style="margin:0"><div><small>Budget</small><b>₱20,000</b></div><div><small>Spent</small><b>₱19,100</b></div><div><small>Saved</small><b>₱900</b></div></div></details>
+<details><summary><span>Earlier months (2)</span><span class="m n" style="margin-left:auto;margin-right:8px">Oct, Sep</span></summary></details>
+<p class="note">Second row = how it looks folded (the default). The summary is 44px tall, opens with Enter or Space, and shows the months inside it. With only one past month there is no summary.</p></div></div>
+
+<!-- 4: optional row menu -->
+<div class="col"><h2>4. Optional (open question 1): a row menu, Debts on a phone</h2>
+<div class="phone"><h1>Debts</h1><div class="sub">Now (three buttons)  →  with the menu</div>
+<div class="card"><div class="t"><span>BPI credit card</span><span class="n">₱8,000.00 left</span></div><div class="px" style="margin-top:6px">__8__</div><div class="acts"><span class="btn" style="min-height:44px">Record payment</span><span class="btn ghost" style="min-height:44px">Edit</span><span class="btn ghost" style="min-height:44px">Remove</span></div></div>
+<div class="card"><div class="t"><span>BPI credit card</span><span class="n">₱8,000.00 left</span></div><div class="px" style="margin-top:6px">__8__</div><div class="acts" style="justify-content:space-between"><span class="btn" style="min-height:44px">Record payment</span><span class="dot">⋯</span></div><div style="border:1px solid var(--line);border-radius:10px;margin-top:6px;width:160px;margin-left:auto;background:var(--surface)"><div style="min-height:44px;display:flex;align-items:center;padding:0 12px">✎ Edit</div><div style="min-height:44px;display:flex;align-items:center;padding:0 12px;border-top:1px solid var(--line)">🗑 Remove</div></div></div></div>
+<p class="note" style="max-width:375px">Top: today. Bottom: one strong button plus a ⋯ menu (open state shown). Fewer choices per row (Hick) and one clear action (Von Restorff), at the cost of one extra tap to Edit or Remove. Skip this if you prefer the rows as they are.</p></div>
+
+
+<div class="col"><h2>B. Setup ends on a finished screen (instead of a silent redirect), phone and desktop</h2>
+<div class="cmp" style="justify-content:center">
+<div class="phone" style="min-height:560px;display:flex;flex-direction:column"><div class="hero"><div class="tick">✓</div><div style="opacity:.9">You're set up</div><div class="amt">₱64,250.00</div><span class="chip">4 accounts · PHP</span></div>
+<div class="card"><div class="m">Accounts</div><b style="font:500 20px 'Source Serif 4',serif">BPI, GCash, Maya, Cash</b></div><div class="card"><div class="m">Also added</div><b style="font:500 17px 'Instrument Sans'">6 categories · 2 bills</b></div>
+<div style="flex:1"></div><div class="big">Done</div></div>
+<div class="panel" style="width:430px"><div class="hero" style="margin:-20px -20px 14px;border-radius:0 0 28px 28px"><div class="tick">✓</div><div style="opacity:.9">You're set up</div><div class="amt">₱64,250.00</div><span class="chip">4 accounts · PHP</span></div><div style="display:flex;justify-content:flex-end"><span class="btn" style="background:var(--clay);color:#fff;min-height:36px">Done</span></div></div></div>
+<p class="note">Done goes to Overview. The big number is the total of the starting balances (net worth on day one). Nothing else is asked on this screen.</p>
+<div class="cmp" style="justify-content:center"><div class="phone" style="min-height:300px"><h2 style="text-align:left;font-size:15px">Finish pinned, error beside it</h2><div class="card" style="opacity:.6">…rows…</div><div style="position:sticky;border-top:1px solid var(--line);margin:40px -16px 0;padding:10px 16px;background:var(--bg)"><div style="color:#b3261e;font-size:14px;margin-bottom:6px">Fix 2 things above: Account name and Starting balance.</div><div class="big" style="margin-top:0;min-height:52px">Finish setup</div></div></div>
+<div class="phone" style="min-height:300px"><h2 style="text-align:left;font-size:15px">Sign-in while it works</h2><div style="text-align:center;margin-top:40px"><div style="font:500 24px 'Source Serif 4',serif">Keep tabs on</div><div class="m" style="margin:8px 0 18px">Track your money across every account.</div><div class="big" style="opacity:.7;margin-top:0">Redirecting…</div></div></div></div></div>
+
+<div class="col"><h2>C. Taps and feedback</h2>
+<div class="cmp" style="justify-content:center">
+<div class="phone" style="min-height:400px"><h2 style="text-align:left;font-size:15px">Back link: now 20px, then 44px</h2><div><span class="back small">← Recurring bills</span></div><div style="margin-top:6px"><span class="back" style="outline:1px dashed #0a7">← Bills</span></div><div class="card" style="margin-top:16px"><div class="px">__4__</div><div class="m n" style="color:var(--fg)">Rent detail page…</div></div></div>
+<div class="phone" style="min-height:400px"><h2 style="text-align:left;font-size:15px">Settings: Currency Save</h2><div style="display:flex;gap:10px;align-items:center"><div class="card" style="margin:0;padding:8px 12px">PHP (₱) ▾</div><span class="btn" style="min-height:44px;opacity:.6">Saving…</span></div><div style="display:flex;gap:10px;align-items:center;margin-top:14px"><div class="card" style="margin:0;padding:8px 12px">USD ($) ▾</div><span class="btn" style="min-height:44px">Save</span><span class="ok">✓ Saved</span></div><p class="m">Pending, then "Saved" for a few seconds next to the button.</p></div>
+<div class="phone" style="min-height:400px"><h2 style="text-align:left;font-size:15px">Goal detail, nothing saved yet</h2><h1 style="font-size:22px">Emergency fund</h1><div style="margin:6px 0 10px"><span class="btn" style="width:100%;justify-content:center;min-height:44px">✓ Mark done</span></div><div class="card">Nothing yet. Make a transfer in Activity and pick this goal under For.<div style="margin-top:8px"><span class="btn" style="background:var(--clay);color:#fff;min-height:44px">Go to Activity</span></div></div></div></div></div>
+
+<div class="col"><h2>D. Reading the numbers</h2>
+<div class="cmp" style="justify-content:center">
+<div class="phone" style="min-height:420px"><h2 style="text-align:left;font-size:15px">Account detail: balance as a card</h2><span class="back">← Accounts</span><h1 style="font-size:24px">GCash</h1><div class="bal"><small>Balance</small><b>₱1,250.00</b></div><div class="m">History below…</div></div>
+<div class="phone" style="min-height:420px"><h2 style="text-align:left;font-size:15px">Insights: figures under the chart</h2><div class="chart"><div><i style="height:60px"></i><i class="s" style="height:40px"></i></div><div><i style="height:50px"></i><i class="s" style="height:52px"></i></div><div><i style="height:70px"></i><i class="s" style="height:45px"></i></div><div><i style="height:64px"></i><i class="s" style="height:60px"></i></div><div><i style="height:72px"></i><i class="s" style="height:50px"></i></div><div><i style="height:80px"></i><i class="s" style="height:62px"></i></div></div><div class="m n" style="color:var(--fg)">Nov: <b>Income ₱42,000.00</b> · <b>Spent ₱31,450.00</b></div><div class="m">Tooltips stay on desktop; the text is for touch.</div></div>
+<div class="phone" style="min-height:420px"><h2 style="text-align:left;font-size:15px">Budget Totals at 390px</h2><div class="m">Now (text-2xl, three columns wrap or squeeze):</div><div class="tot" style="margin-bottom:12px"><div><small>Budget</small><b style="font-size:24px">₱120,000.00</b></div><div><small>Spent</small><b style="font-size:24px">₱98,450.00</b></div><div><small>Left</small><b style="font-size:24px">₱21,550.00</b></div></div><div class="m">After (text-lg on phones):</div><div class="tot"><div><small>Budget</small><b style="font-size:17px">₱120,000.00</b></div><div><small>Spent</small><b style="font-size:17px">₱98,450.00</b></div><div><small>Left</small><b style="font-size:17px">₱21,550.00</b></div></div></div></div>
+<div class="panel"><h1>Accounts</h1><div class="sub">Where your money is.</div><div class="bal" style="max-width:260px"><small>Net worth</small><b>₱64,250.00</b><div class="m">Across 4 accounts</div></div><table><tr><th>Account</th><th style="text-align:right">Balance</th></tr><tr><td>BPI</td><td class="n" style="text-align:right">₱30,000.00</td></tr><tr><td>GCash</td><td class="n" style="text-align:right">₱1,250.00</td></tr><tr><td colspan="2" class="m"><s>Net worth only in the footer today</s> → the card above (desktop)</td></tr></table></div>
+<p class="note">Negatives: Budget shows below-zero amounts in red (kept); open question 5 is whether to update design.md or switch to clay.</p></div>
+
+<script>
+const px=n=>Array.from({length:12},(_,i)=>`<i class="${i<n?"on":""}"></i>`).join("");
+document.body.innerHTML=document.body.innerHTML.replace(/__(\d+)__/g,(_,n)=>px(+n));
+document.querySelectorAll(".theme button").forEach(b=>b.onclick=()=>{document.body.dataset.theme=b.dataset.t;document.querySelectorAll(".theme button").forEach(x=>x.classList.toggle("on",x===b))});
+</script>
+</body>
+</html>

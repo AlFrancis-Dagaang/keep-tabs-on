@@ -91,7 +91,7 @@ async function Installments() {
                     <TableCell data-label="Progress">
                       <SetAside name={row.name} amount={row.setAside} target={row.monthlyAmount} money={money} nextTarget />
                       <PixelBar blocks={progressBlocks(row.paid, row.months)} label={`${row.name}: ${row.paid} of ${row.months} paid`} />
-                      <div className="mt-1 text-sm text-muted-foreground tabular-nums">{row.paid} of {row.months} paid</div>
+                      <div className="mt-1 text-sm text-muted-foreground tabular-nums">{row.paid} of {row.months} paid{!finished && ` · ${row.months - row.paid} left`}</div>
                     </TableCell>
                     <TableCell data-card="actions" className="relative z-10 pr-4 text-right whitespace-nowrap">
                       <PayInstallment installment={row} accounts={balances.accounts} today={today} finished={finished} />

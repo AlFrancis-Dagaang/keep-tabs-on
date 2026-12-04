@@ -60,7 +60,6 @@ async function Goals() {
                   <TableCell className="pl-4">
                     <Link href={`/goals/${row.id}`} className="font-medium underline-offset-4 after:absolute after:inset-0 hover:underline">{row.name}</Link>
                     {row.doneAt && <span className="ml-2 align-middle"><DonePill /></span>}
-                    <div className="text-sm text-muted-foreground tabular-nums">{money(row.target)}</div>
                     <div className="text-sm text-muted-foreground">{row.note}</div>
                   </TableCell>
                   <TableCell data-label="Deadline" className="tabular-nums">{formatDate(row.deadline)}</TableCell>

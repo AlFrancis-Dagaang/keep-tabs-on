@@ -67,16 +67,31 @@ async function Budget() {
           <p className="rounded-xl border bg-surface p-6 text-muted-foreground">Past months show here once a month ends.</p>
         ) : (
           <div className="grid gap-8">
-            {history.map((month) => (
-              <div key={month.month}>
-                <h3 className="mb-2 font-serif text-lg">{monthName(month.month)}</h3>
-                <Totals month={month} leftLabel="Saved" />
-                <CategoryTable month={month} leftLabel="Saved" />
-              </div>
-            ))}
+            {/* The latest past month stays open; older ones fold so a long history isn't a wall of tables. */}
+            <PastMonth month={history[0]} />
+            {history.length > 1 && (
+              <details className="group rounded-xl border bg-surface">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-4 font-medium after:text-muted-foreground after:content-['▾'] group-open:after:content-['▴']">
+                  Earlier months ({history.length - 1})
+                </summary>
+                <div className="grid gap-8 px-4 pb-4">
+                  {history.slice(1).map((month) => <PastMonth key={month.month} month={month} />)}
+                </div>
+              </details>
+            )}
           </div>
         )}
       </section>
+    </div>
+  );
+}
+
+function PastMonth({ month }: { month: Month }) {
+  return (
+    <div>
+      <h3 className="mb-2 font-serif text-lg">{monthName(month.month)}</h3>
+      <Totals month={month} leftLabel="Saved" />
+      <CategoryTable month={month} leftLabel="Saved" />
     </div>
   );
 }

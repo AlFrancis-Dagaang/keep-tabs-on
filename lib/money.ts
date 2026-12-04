@@ -246,6 +246,12 @@ export function accountHistory<T extends Entry>(account: Pick<Account, "id" | "s
 const dateFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 const timeFormat = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" });
 
+/** What is left on a debt, said the way the page does: "₱8,000.00 left to pay", or "Paid off" / "Collected" when nothing is. */
+export function debtLeft(left: number, owed: boolean, money: (centavos: number) => string): string {
+  if (left > 0) return `${money(left)} left to ${owed ? "receive" : "pay"}`;
+  return owed ? "Collected" : "Paid off";
+}
+
 /** "2027-01-02" → "Jan 2, 2027". Read as UTC so the server's zone never shifts the day. */
 export function formatDate(date: string): string {
   return dateFormat.format(new Date(`${date}T00:00:00Z`));

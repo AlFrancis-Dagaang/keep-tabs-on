@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type InsightEntry, accountHistory, balanceOf, balancesAfterEdit, billsDueSoon, billStatus, type BudgetExpense, budgetFor, budgetHistory, currencySymbol, type Entry, formatDate, formatMoney, formatTime, installmentDueAfterRemove, isLinked, likePattern, manilaMonth, maxPaymentAmount, monthChange, monthlyTrend, monthRange, monthTotals, netWorth, nextDueDate, parseMoney, parseRange, previousDueDate, previousMonth, progressBlocks, setAsideOf, spendingByCategory, startingForBalance, toInput } from "./money";
+import { type InsightEntry, accountHistory, balanceOf, balancesAfterEdit, billsDueSoon, billStatus, type BudgetExpense, budgetFor, budgetHistory, currencySymbol, debtLeft, type Entry, formatDate, formatMoney, formatTime, installmentDueAfterRemove, isLinked, likePattern, manilaMonth, maxPaymentAmount, monthChange, monthlyTrend, monthRange, monthTotals, netWorth, nextDueDate, parseMoney, parseRange, previousDueDate, previousMonth, progressBlocks, setAsideOf, spendingByCategory, startingForBalance, toInput } from "./money";
 
 describe("parseMoney", () => {
   it("reads pesos into integer centavos", () => {
@@ -449,5 +449,19 @@ describe("likePattern", () => {
   });
   it("escapes %, _ and backslash so they match literally", () => {
     expect(likePattern("50%_off\\")).toBe("%50\\%\\_off\\\\%");
+  });
+});
+
+describe("debtLeft", () => {
+  const money = (centavos: number) => `₱${centavos / 100}`;
+
+  it("says what is left to pay or receive", () => {
+    expect(debtLeft(800000, false, money)).toBe("₱8000 left to pay");
+    expect(debtLeft(300000, true, money)).toBe("₱3000 left to receive");
+  });
+
+  it("says paid off or collected when nothing is left", () => {
+    expect(debtLeft(0, false, money)).toBe("Paid off");
+    expect(debtLeft(0, true, money)).toBe("Collected");
   });
 });

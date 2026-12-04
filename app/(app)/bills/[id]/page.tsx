@@ -72,7 +72,7 @@ async function BillDetail({ params, searchParams }: { params: Promise<{ id: stri
       <div className="mb-6 rounded-xl border bg-surface p-4">
         <SetAside name={bill.name} amount={bill.setAside} target={bill.amount} money={money} />
         <BillProgress id={bill.id} name={bill.name} paid={paid} amount={bill.amount} />
-        <div className="mt-2 text-sm tabular-nums">{money(paid)} of {money(bill.amount)} this cycle</div>
+        <div className="mt-2 text-sm tabular-nums">{money(paid)} of {money(bill.amount)}{paid >= bill.amount ? " · Complete this cycle" : ` this cycle · ${money(bill.amount - paid)} left`}</div>
       </div>
       <DateFilter path={`/bills/${bill.id}`} today={today} min={first ?? today} from={from} to={to} />
       {payments.length === 0 ? (

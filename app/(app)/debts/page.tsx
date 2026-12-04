@@ -11,7 +11,7 @@ import { getUserId } from "@/lib/auth/server";
 import { loadBalances } from "@/lib/balances";
 import { debtSetAside } from "@/lib/set-aside";
 import { withUser } from "@/lib/db";
-import { directionLabels, formatDate } from "@/lib/money";
+import { debtLeft, directionLabels, formatDate } from "@/lib/money";
 
 import { DebtForm, DebtProgress, DeleteDebt, PayDebt } from "./debt-form";
 import { getMoney } from "@/lib/settings";
@@ -71,7 +71,6 @@ async function Debts() {
                 <TableRow key={row.id} className="relative">
                   <TableCell className="pl-4">
                     <Link href={`/debts/${row.id}`} className="font-medium underline-offset-4 after:absolute after:inset-0 hover:underline">{row.name}</Link>
-                    <div className="text-sm text-muted-foreground tabular-nums">{money(row.total)}</div>
                     <div className="text-sm text-muted-foreground">{row.note}</div>
                   </TableCell>
                   <TableCell data-label="Type">{directionLabels[row.direction]}</TableCell>
@@ -80,7 +79,7 @@ async function Debts() {
                     <SetAside name={row.name} amount={row.setAside} target={row.total} money={money} />
                     <DebtProgress id={row.id} name={row.name} paid={row.paid} total={row.total} direction={row.direction} />
                     <div className="mt-1 text-sm text-muted-foreground tabular-nums">
-                      {money(row.paid)} of {money(row.total)} {row.direction === "owed" ? "received" : "paid"}
+                      {money(row.paid)} of {money(row.total)} {row.direction === "owed" ? "received" : "paid"} · {debtLeft(row.total - row.paid, row.direction === "owed", money)}
                     </div>
                   </TableCell>
                   <TableCell data-card="actions" className="relative z-10 pr-4 text-right whitespace-nowrap">

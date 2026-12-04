@@ -14,7 +14,7 @@ import { getUserId } from "@/lib/auth/server";
 import { loadBalances } from "@/lib/balances";
 import { debtSetAside } from "@/lib/set-aside";
 import { withUser } from "@/lib/db";
-import { directionLabels, formatDate } from "@/lib/money";
+import { debtLeft, directionLabels, formatDate } from "@/lib/money";
 
 import { DebtProgress, PayDebt } from "../debt-form";
 import { getMoney } from "@/lib/settings";
@@ -56,7 +56,7 @@ async function DebtDetail({ params }: { params: Promise<{ id: string }> }) {
       <div className="mb-6 rounded-xl border bg-surface p-4">
         <SetAside name={debt.name} amount={debt.setAside} target={debt.total} money={money} />
         <DebtProgress id={debt.id} name={debt.name} paid={paid} total={debt.total} direction={debt.direction} />
-        <div className="mt-2 text-sm tabular-nums">{money(paid)} of {money(debt.total)} {owed ? "received" : "paid"}</div>
+        <div className="mt-2 text-sm tabular-nums">{money(paid)} of {money(debt.total)} {owed ? "received" : "paid"} · {debtLeft(debt.total - paid, owed, money)}</div>
         {debt.paidBefore > 0 && (
           <div className="text-sm text-muted-foreground tabular-nums">Includes {money(debt.paidBefore)} {owed ? "received" : "paid"} before tracking</div>
         )}

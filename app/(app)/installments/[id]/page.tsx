@@ -71,7 +71,7 @@ async function InstallmentDetail({ params, searchParams }: { params: Promise<{ i
       <div className="mb-6 rounded-xl border bg-surface p-4">
         <SetAside name={installment.name} amount={installment.setAside} target={installment.monthlyAmount} money={money} nextTarget />
         <PixelBar blocks={progressBlocks(paid, installment.months)} label={`${installment.name}: ${paid} of ${installment.months} paid`} />
-        <div className="mt-2 text-sm tabular-nums">{paid} of {installment.months} paid</div>
+        <div className="mt-2 text-sm tabular-nums">{paid} of {installment.months} paid{!finished && ` · ${installment.months - paid} left`}</div>
         {installment.paidBefore > 0 && (
           <div className="text-sm text-muted-foreground">Includes {installment.paidBefore} paid before tracking</div>
         )}
