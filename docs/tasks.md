@@ -250,6 +250,15 @@ Status: todo
 - [ ] Unchanged throughout: Activity's default range (today), every server action's validation, locking and balance math, schema and migrations, and the desktop layout apart from what each phase names
 - [ ] After each phase: `pnpm lint`, `pnpm build` and `pnpm test` pass; `docs/design.md` describes what the phase changed; looked at signed in on dev at 390px and desktop
 
+## T-31: Table and page fixes from the UX-laws review
+Status: todo
+- [ ] A. Table fixes: Goals and Debts rows show the target once; Debts, Installments and the debt, installment and bill detail pages say what is left next to progress (finished ones say "Paid off", "Finished" or "Complete this cycle"); Budget history keeps the latest past month open and folds older months behind a keyboard-reachable summary
+- [ ] B. Setup and sign-in: setup ends on a "You're set up" finished screen instead of a silent redirect; a failed Finish says what to fix beside the Finish button and scrolls to the first error; the sign-in button shows "Redirecting…" and is locked while it works; on a phone Finish is pinned and setup's Remove buttons are 44px
+- [ ] C. Taps and feedback: the back link on the five detail pages is at least 44px tall and the bills one reads "← Bills"; Settings' Currency Save says "Saving…" then shows "Saved"; the goal detail page's empty state links to Activity and its Mark done is a secondary button; Settings' description names Appearance
+- [ ] D. Reading the numbers: the account detail page shows the balance as a card, not a muted subtitle; Budget Totals fit at 390px; Insights prints the chosen month's Income and Spent under the chart (not only on hover); desktop Accounts shows net worth as a card above the table; design.md and Budget agree on how a negative is shown
+- [ ] Unchanged throughout: every query's result and every server action's validation, locking and balance math (additions only), schema and migrations, the clay Overdue pill, and the phone card layout of `ui/table.tsx`
+- [ ] After each phase: `pnpm lint`, `pnpm build` and `pnpm test` pass; `docs/design.md` describes what the phase changed; looked at signed in on dev at 390px and desktop
+
 ## T-32: Transfer "For" picker: search, plain labels, one sheet on phone and desktop
 Status: done
 - [x] Search: on a transfer, "For (optional)" opens the `ChoiceSheet` bottom sheet on phone and desktop (the desktop `Select` is gone). The sheet has a search field that filters the rows by name as you type, and says "No match" when nothing fits

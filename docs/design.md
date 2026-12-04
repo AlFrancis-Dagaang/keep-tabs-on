@@ -52,6 +52,8 @@ Theme follows the system light/dark setting, with a manual toggle.
 - Dates are shown in words, "Jan 2, 2027" (`formatDate`); form date inputs stay native. Rows dated today carry a small "Today" tag. Activity and account history show the logged time as a muted second line.
 - Icons are lucide, 16px, before the text (never instead of it), decorative. Sidebar pages and Add, Edit, Remove and Record payment buttons have one.
 - Removing something says "Remove", never "Delete".
+- Progress lines say what is left: "· ₱8,000.00 left to pay" (debts: "left to receive" when owed to you; "Paid off" or "Collected" when done), "· 11 left" payments on installments, "· ₱5,000.00 left this cycle" on a bill ("Complete this cycle" when paid). A Goals or Debts row states its target once, in the "of" line.
+- Budget History keeps the latest past month open and folds older months behind "Earlier months (N)".
 - Activity search: a field at the top of the filter bar (full width on phones) that matches payee, note and category name, submitted with Enter; it keeps the type and date filters, and a clear ✕ shows while searching. An empty result says what was searched.
 - Activity table (desktop): the All, Expense and Income views share one "Details" column: the payee (the source, on income) is the name with the category muted under it, and with no payee the category is the name, as on the phone cards. Account and Note follow; Transfer keeps From, To, For and Note.
 - A submit button says "Saving…" while pending and stays locked; its own label returns after.
