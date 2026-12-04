@@ -32,22 +32,28 @@ type Search = Promise<{ type?: string; from?: string; to?: string; all?: string;
 type Row = Pick<Transaction, "type" | "payee" | "paidTo" | "note" | "toName" | "billId" | "debtId" | "goalId" | "installmentId" | "setAsideBillId" | "setAsideDebtId" | "setAsideGoalId" | "setAsideInstallmentId"> & { setAsideName?: string | null; account: string; toAccount: string | null; category: string | null; categoryIcon: string | null };
 
 const dash = <span className="text-muted-foreground">—</span>;
-const payee = (head: string) => ({ head, cell: (row: Row) => <TableCell data-label={head}>{row.payee ?? dash}{row.paidTo && <span className="text-muted-foreground"> · To {row.paidTo}</span>}</TableCell> });
 const note = { head: "Note", cell: (row: Row) => <TableCell data-label={row.note ? "Note" : undefined} className="text-muted-foreground">{row.note}</TableCell> };
-const category = {
-  head: "Category",
+const categoryName = (row: Row) =>
+  row.type === "transfer" ? (row.goalId ? "Goal" : "Transfer") : (row.category ?? (row.billId ? "Bill" : row.debtId ? "Debt" : row.installmentId ? "Installment" : "Uncategorized"));
+// The payee (the source, on income) is the row's name and the category sits under it; with no payee the category is the name, as on the phone cards.
+const details = {
+  head: "Details",
   cell: (row: Row) => (
-    <TableCell data-label="Category" className={cn(!row.category && !row.billId && !row.debtId && !row.installmentId && "text-muted-foreground")}>
-      {row.type === "transfer" ? (row.goalId ? "Goal" : "Transfer") : (row.category ?? (row.billId ? "Bill" : row.debtId ? "Debt" : row.installmentId ? "Installment" : "Uncategorized"))}
+    <TableCell data-label="Details">
+      <span className={cn("block", !row.payee && categoryName(row) === "Uncategorized" && "text-muted-foreground")}>
+        {row.payee ?? categoryName(row)}
+        {row.paidTo && <span className="text-muted-foreground"> · To {row.paidTo}</span>}
+      </span>
+      {row.payee && <span className="block text-sm text-muted-foreground">{categoryName(row)}</span>}
     </TableCell>
   ),
 };
 const account = { head: "Account", cell: (row: Row) => <TableCell data-label="Account">{row.type === "transfer" ? `${row.account} → ${row.toAccount ?? row.toName}` : row.account}</TableCell> };
 // Only the columns that fit the type; "All" mixes the three, so it keeps one shared set.
 const columns: Record<"all" | Transaction["type"], { head: string; cell: (row: Row) => React.ReactNode }[]> = {
-  all: [payee("Payee"), category, account, note],
-  expense: [category, payee("Payee"), account, note],
-  income: [category, payee("Source"), account, note],
+  all: [details, account, note],
+  expense: [details, account, note],
+  income: [details, account, note],
   transfer: [
     { head: "From", cell: (row) => <TableCell data-label="From">{row.account}</TableCell> },
     { head: "To", cell: (row) => <TableCell data-label="To">{row.toAccount ?? row.toName}</TableCell> },
