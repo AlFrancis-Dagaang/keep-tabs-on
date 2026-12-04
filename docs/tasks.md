@@ -268,3 +268,9 @@ Status: done
 - [x] Unchanged: what is saved ("kind:id" in the hidden `setAside` input, validated as today), `loadSetAsideItems`' order and rows, balance math, schema, every server action, the From/To/Category pickers below 9 rows, the hint "Counts toward its Set aside bar. Nothing is paid."
 - [x] Phone fit: rows at least 44px, no sideways scroll at 390px, the search field does not hide the list when the keyboard is open
 - [x] `pnpm lint`, `pnpm test` and `pnpm build` pass; `docs/design.md` describes the picker; the nine UX-laws questions answered in the plan and again before `/validate`; looked at signed in on dev at 390px and desktop
+
+## T-33: "What" field instead of Payee
+Status: done
+- [x] "What": the payee field is worded "What (optional)" on an expense ("From (optional)" on income, a transfer has neither), placeholder "Coffee" ("Employer"); on a phone it sits under Category with no "More" row, on desktop right after Category; Note stays as the optional extra detail
+- [x] Unchanged: the `payee` column and its 60-character limit, search, the Details column, every other field, balance math, schema and every server action's logic (only the length message reads "Keep it under 60 characters.")
+- [x] `pnpm lint`, `pnpm test` and `pnpm build` pass; `docs/design.md` describes it; mock `prototypes/what-field.html` approved by the owner

@@ -32,7 +32,7 @@ const common = {
   accountId: z.uuid("Pick an account."),
   amount,
   date: z.iso.date("Pick a date."),
-  payee: z.string().trim().max(60, "Keep the payee under 60 characters.").transform((payee) => payee || null),
+  payee: z.string().trim().max(60, "Keep it under 60 characters.").transform((payee) => payee || null),
   note: z.string().trim().max(200, "Keep the note under 200 characters.").transform((note) => note || null),
 };
 const entryInput = z.discriminatedUnion("type", [

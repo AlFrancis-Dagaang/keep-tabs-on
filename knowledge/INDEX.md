@@ -69,3 +69,4 @@ One line per file, newest last: `- [Title](path) — one-line hook`
 - [T-30](tasks/T-30.md) — UX-laws polish in six phases: finished screens after Add entry and payments, "Saving…" labels, page-shaped loading, grouped sidebar and Activity search, a review of the remaining pages, and the rule in CLAUDE.md
 - [T-31](tasks/T-31.md) — Table and page fixes from the UX-laws review: what's left on rows, folded budget history, setup finish and sign-in feedback, 44px back links, Currency Saved state, clearer numbers on account, Budget and Insights
 - [T-32](tasks/T-32.md) — Transfer "For" picker: searchable grouped sheet with plain names on phone and desktop, "For" as its own field on a phone transfer, and one Details column (payee over category) on the Activity table
+- [T-33](tasks/T-33.md) — "What" field instead of Payee: worded for what people type, under Category on phone and desktop, no More row

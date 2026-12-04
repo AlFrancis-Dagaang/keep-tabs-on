@@ -7,7 +7,7 @@ import { CategoryIcon } from "@/components/category-icon";
 import { ChoiceSheet } from "@/components/choice-sheet";
 import { FormSheetContent, useBackToClose } from "@/components/form-sheet";
 import { useMoney } from "@/components/currency-provider";
-import { ArrowRight, ChevronDown, ChevronLeft, Pencil, Plus, Trash2, Wallet } from "lucide-react";
+import { ArrowRight, ChevronLeft, Pencil, Plus, Trash2, Wallet } from "lucide-react";
 import { FinishedScreen } from "@/components/finished-screen";
 import { heroBlend } from "@/components/hero-block";
 import { Tile } from "@/components/icon-card";
@@ -164,6 +164,7 @@ function Fields({ accounts, categories, today, setAsideItems, entry, onSaved }: 
           <SetAsideField state={state} items={setAsideItems} value={setAside} onChange={setSetAside} />
         </>
       ) : (
+        <>
         <Field label="Category" name="categoryId" state={state}>
           <Select key={kind} name="categoryId" defaultValue={choices.some((category) => category.id === state.values?.categoryId) ? state.values?.categoryId : undefined}>
             <SelectTrigger id="categoryId" className="w-full" aria-invalid={!!state.errors?.categoryId}>
@@ -181,15 +182,14 @@ function Fields({ accounts, categories, today, setAsideItems, entry, onSaved }: 
             </p>
           )}
         </Field>
+        <WhatField type={type} state={state} />
+        </>
       )}
       <Field label={`Amount (${symbol})`} name="amount" state={state}>
         <Input id="amount" name="amount" inputMode="decimal" placeholder="0.00" className="tabular-nums" defaultValue={state.values?.amount} {...invalid(state, "amount")} />
       </Field>
       <Field label="Date" name="date" state={state}>
         <Input id="date" name="date" type="date" defaultValue={state.values?.date ?? today} {...invalid(state, "date")} />
-      </Field>
-      <Field label="Payee (optional)" name="payee" state={state}>
-        <Input id="payee" name="payee" placeholder={type === "income" ? "Employer" : "Jollibee"} defaultValue={state.values?.payee} {...invalid(state, "payee")} />
       </Field>
       <Field label="Note (optional)" name="note" state={state}>
         <Input id="note" name="note" defaultValue={state.values?.note} {...invalid(state, "note")} />
@@ -198,6 +198,15 @@ function Fields({ accounts, categories, today, setAsideItems, entry, onSaved }: 
         <Button type="submit" disabled={pending}>{pending ? "Saving…" : entry ? "Save changes" : "Add entry"}</Button>
       </DialogFooter>
     </form>
+  );
+}
+
+// The payee column, worded for what people type: what they bought, or who paid them. Transfers have neither.
+function WhatField({ type, state, className }: { type: Transaction["type"]; state: FormState; className?: string }) {
+  return (
+    <Field label={type === "income" ? "From (optional)" : "What (optional)"} name="payee" state={state}>
+      <Input id="payee" name="payee" placeholder={type === "income" ? "Employer" : "Coffee"} className={className} defaultValue={state.values?.payee} {...invalid(state, "payee")} />
+    </Field>
   );
 }
 
@@ -240,7 +249,6 @@ function PhoneFields({ accounts, categories, today, setAsideItems, entry, onSave
   const [categoryId, setCategoryId] = useState(entry?.categoryId ?? "");
   const [setAside, setSetAside] = useState(entry ? linkOf(entry) : "");
   const [amountLength, setAmountLength] = useState(state.values?.amount?.length ?? 0);
-  const [more, setMore] = useState(!!entry?.payee); // an entry that has a payee shows it
   useEffect(() => {
     if (!saved.ok) return;
     if (!entry) {
@@ -327,6 +335,7 @@ function PhoneFields({ accounts, categories, today, setAsideItems, entry, onSave
             <Input id="toName" name="toName" placeholder="Mom" className="h-12" defaultValue={state.values?.toName} {...invalid(state, "toName")} />
           </Field>
         )}
+        {transfer && <SetAsideField state={state} items={setAsideItems} value={setAside} onChange={setSetAside} />}
         {!transfer && (
           <Field label="Category" name="categoryId" state={state}>
             <ChoiceSheet
@@ -345,28 +354,13 @@ function PhoneFields({ accounts, categories, today, setAsideItems, entry, onSave
             />
           </Field>
         )}
+        {!transfer && <WhatField type={type} state={state} className="h-12" />}
         <div className="grid gap-2">
           <Input id="date" name="date" type="date" aria-label="Date" className="h-12" defaultValue={state.values?.date ?? today} {...invalid(state, "date")} />
           {state.errors?.date && <p id="date-error" className="text-sm text-destructive">{state.errors.date}</p>}
           <Input id="note" name="note" aria-label="Note (optional)" placeholder="Add a note" className="h-12" defaultValue={state.values?.note} {...invalid(state, "note")} />
           {state.errors?.note && <p id="note-error" className="text-sm text-destructive">{state.errors.note}</p>}
         </div>
-        {transfer ? (
-          <SetAsideField state={state} items={setAsideItems} value={setAside} onChange={setSetAside} />
-        ) : (
-          <div className="border-t">
-            <button type="button" aria-expanded={more} onClick={() => setMore(!more)} className="flex min-h-11 w-full items-center justify-between text-sm text-muted-foreground">
-              More: Payee
-              <ChevronDown className={more ? "size-4 rotate-180" : "size-4"} aria-hidden />
-            </button>
-            {/* Hidden, not unmounted, so what was typed is still sent. */}
-            <div className={more ? "grid gap-2 pt-2" : "hidden"}>
-              <Field label="Payee (optional)" name="payee" state={state}>
-                <Input id="payee" name="payee" placeholder={type === "income" ? "Employer" : "Jollibee"} className="h-12" defaultValue={state.values?.payee} {...invalid(state, "payee")} />
-              </Field>
-            </div>
-          </div>
-        )}
       </div>
       <div className="border-t bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <Button type="submit" size="lg" className="h-14 w-full rounded-xl text-base font-semibold" disabled={pending}>{pending ? "Saving…" : entry ? "Save changes" : "Add entry"}</Button>
