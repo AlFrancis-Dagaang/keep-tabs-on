@@ -4,7 +4,7 @@ import { AccountIcon } from "@/components/account-icon";
 import { LoadingBar } from "@/components/loading-bar";
 import { PageHeader } from "@/components/page-header";
 import { RowActions } from "@/components/row-actions";
-import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getUserId } from "@/lib/auth/server";
 import { loadBalances } from "@/lib/balances";
 import { withUser } from "@/lib/db";
@@ -68,6 +68,11 @@ async function AccountsTable() {
         </div>
       ))}
     </div>
+    <div className="mb-4 hidden rounded-xl border bg-surface px-4 py-4 md:block">
+      <div className="text-sm text-muted-foreground">Net worth</div>
+      <div className="font-serif text-4xl font-medium tabular-nums">{money(netWorth(rows))}</div>
+      {excludes && <div className="text-sm text-muted-foreground">{excludes}</div>}
+    </div>
     <div className="hidden rounded-xl border bg-surface md:block">
       <Table>
         <TableHeader>
@@ -97,16 +102,6 @@ async function AccountsTable() {
             </TableRow>
           ))}
         </TableBody>
-        <TableFooter>
-          <TableRow>
-            <TableCell className="pl-4 font-medium">
-              Net worth
-              {excludes && <div className="text-sm font-normal text-muted-foreground">{excludes}</div>}
-            </TableCell>
-            <TableCell className="text-right font-medium tabular-nums">{money(netWorth(rows))}</TableCell>
-            <TableCell />
-          </TableRow>
-        </TableFooter>
       </Table>
     </div>
     </>

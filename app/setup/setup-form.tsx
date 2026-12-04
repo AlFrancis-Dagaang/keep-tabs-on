@@ -1,11 +1,14 @@
 "use client";
 
+import { Check } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { heroBlend } from "@/components/hero-block";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { type Currency, currencies, currencySymbol, directionLabels, repeatLabels } from "@/lib/money";
-import { finishSetup, type SetupRows } from "./actions";
+import { type Currency, currencies, currencySymbol, directionLabels, formatMoney, repeatLabels } from "@/lib/money";
+import { finishSetup, type SetupResult, type SetupRows } from "./actions";
 
 type Kind = "text" | "money" | "date" | "repeat" | "direction";
 type Section = {
@@ -58,7 +61,9 @@ export function SetupForm({ currency: initial }: { currency: Currency }) {
   const [currency, setCurrency] = useState(initial);
   const [rows, setRows] = useState<SetupRows>(() => Object.fromEntries(sections.map((section) => [section.key, section.start])) as SetupRows);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [done, setDone] = useState<SetupResult["done"]>();
   const [pending, startTransition] = useTransition();
+  const router = useRouter();
 
   const change = (key: keyof SetupRows, index: number, field: string, value: string) =>
     setRows((current) => ({ ...current, [key]: current[key].map((row, i) => (i === index ? { ...row, [field]: value } : row)) }));
@@ -69,10 +74,30 @@ export function SetupForm({ currency: initial }: { currency: Currency }) {
   function submit(event: React.FormEvent) {
     event.preventDefault();
     startTransition(async () => {
-      const result = await finishSetup({ currency, rows }); // on success the action redirects to Overview
-      if (result) setErrors(result.errors);
+      const result = await finishSetup({ currency, rows });
+      setErrors(result.errors);
+      if (result.done) return setDone(result.done);
+      // After the errors render, bring the first one into view.
+      requestAnimationFrame(() => document.querySelector('[aria-invalid="true"], [role="alert"], p.text-destructive')?.scrollIntoView({ block: "center", behavior: "smooth" }));
     });
   }
+
+  // The moment after Finish (docs/design.md): the same clay hero as the Add entry finished screen, and one strong Done.
+  if (done) {
+    return (
+      <div role="status" className="grid gap-4">
+        <div style={heroBlend} className="rounded-xl px-5 py-8 text-center text-primary-foreground">
+          <span className="mx-auto mb-3 grid size-14 place-items-center rounded-full bg-white/20 motion-safe:animate-drop"><Check className="size-8" aria-hidden /></span>
+          <div className="text-sm opacity-90">You&apos;re set up. Your starting total</div>
+          <div className="my-1 font-serif text-[46px] leading-[1.05] font-medium tabular-nums">{formatMoney(done.total, currency)}</div>
+          <span className="inline-block rounded-full bg-white/20 px-3 py-1 text-[13px]">{done.accounts} {done.accounts === 1 ? "account" : "accounts"} · {currency}</span>
+        </div>
+        <Button size="lg" className="h-14 rounded-xl text-base font-semibold md:h-9 md:rounded-md md:text-sm md:justify-self-end" onClick={() => router.push("/")}>Done</Button>
+      </div>
+    );
+  }
+
+  const problems = Object.keys(errors).length;
 
   return (
     <form onSubmit={submit} className="grid gap-10">
@@ -125,7 +150,7 @@ export function SetupForm({ currency: initial }: { currency: Currency }) {
                 );
               })}
               <div className="sm:col-span-2">
-                <Button type="button" variant="ghost" size="sm" aria-label={`Remove ${row.name?.trim() || `row ${index + 1}`}`} onClick={() => remove(section.key, index)}>
+                <Button type="button" variant="ghost" size="sm" className="max-md:h-11" aria-label={`Remove ${row.name?.trim() || `row ${index + 1}`}`} onClick={() => remove(section.key, index)}>
                   Remove
                 </Button>
               </div>
@@ -139,8 +164,10 @@ export function SetupForm({ currency: initial }: { currency: Currency }) {
         </section>
       ))}
 
-      <div>
-        <Button type="submit" disabled={pending}>{pending ? "Saving…" : "Finish setup"}</Button>
+      {/* Pinned on a phone like Add entry's Save, so Finish is always in reach. */}
+      <div className="flex items-center gap-3 max-md:sticky max-md:bottom-0 max-md:-mx-4 max-md:border-t max-md:bg-background max-md:px-4 max-md:pt-3 max-md:pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <Button type="submit" size="lg" className="max-md:h-14 max-md:flex-1 max-md:rounded-xl max-md:text-base max-md:font-semibold" disabled={pending}>{pending ? "Saving…" : "Finish setup"}</Button>
+        {problems > 0 && <p role="alert" className="text-sm text-destructive">Fix {errors.form ? "the currency" : `${problems} ${problems === 1 ? "thing" : "things"} above`} to finish.</p>}
       </div>
     </form>
   );

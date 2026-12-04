@@ -1,9 +1,9 @@
 import { and, desc, eq, gt, gte, lte, min, sql, sum } from "drizzle-orm";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 import { DateFilter } from "@/components/date-filter";
+import { BackLink } from "@/components/back-link";
 import { LoadingBar } from "@/components/loading-bar";
 import { PageHeader } from "@/components/page-header";
 import { SetAside } from "@/components/set-aside";
@@ -65,7 +65,7 @@ async function BillDetail({ params, searchParams }: { params: Promise<{ id: stri
 
   return (
     <>
-      <Link href="/bills" className="text-sm text-muted-foreground underline-offset-4 hover:underline">← Recurring bills</Link>
+      <BackLink href="/bills">Bills</BackLink>
       <PageHeader title={bill.name} description={`${repeatLabels[bill.repeat]} · Next due ${formatDate(bill.nextDueDate)}${bill.nextDueDate < today ? " · Overdue" : ""}${bill.note ? ` · ${bill.note}` : ""}`}>
         {balances.accounts.length > 0 && <PayBill bill={{ id: bill.id, name: bill.name, left: bill.amount - paid }} accounts={balances.accounts} today={today} />}
       </PageHeader>

@@ -1,7 +1,6 @@
 "use server";
 
 import { eq } from "drizzle-orm";
-import { redirect } from "next/navigation";
 import { z } from "zod";
 import { accounts, bills, budgetMonths, categories, debts, goals, settings } from "@/db/schema";
 import { getUserId } from "@/lib/auth/server";
@@ -9,7 +8,7 @@ import { withUser } from "@/lib/db";
 import { currencies, manilaMonth, parseMoney } from "@/lib/money";
 
 export type SetupRows = Record<"accounts" | "spending" | "income" | "bills" | "goals" | "debts", Record<string, string>[]>;
-export type SetupResult = { errors: Record<string, string> }; // keyed "section.row.field"; "form" for anything else
+export type SetupResult = { errors: Record<string, string>; done?: { total: number; accounts: number } }; // errors keyed "section.row.field"; "form" for anything else. done: what was saved, for the finished screen
 
 // shortcut: these field rules repeat the Accounts, Bills, Goals and Debts actions'; share them if a sixth caller appears.
 const name = z.string().trim().min(1, "Enter a name.").max(60, "Keep the name under 60 characters.");
@@ -44,7 +43,7 @@ const rowSchemas = {
 
 type Parsed = { [K in keyof typeof rowSchemas]: { index: number; row: z.output<(typeof rowSchemas)[K]> }[] };
 
-/** Saves everything the setup form collected and marks setup done, or returns the errors and writes nothing. */
+/** Saves everything the setup form collected and marks setup done (returning what was saved), or returns the errors and writes nothing. */
 export async function finishSetup(input: { currency: string; rows: SetupRows }): Promise<SetupResult> {
   const userId = await getUserId();
   const errors: Record<string, string> = {};
@@ -107,5 +106,5 @@ export async function finishSetup(input: { currency: string; rows: SetupRows }):
     await tx.insert(settings).values({ userId, currency: currency.data, setupDone: true })
       .onConflictDoUpdate({ target: settings.userId, set: { currency: currency.data, setupDone: true } });
   });
-  redirect("/");
+  return { errors: {}, done: { total: rows.accounts.reduce((sum, { row }) => sum + row.balance, 0), accounts: rows.accounts.length } };
 }

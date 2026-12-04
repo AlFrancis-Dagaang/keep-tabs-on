@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
+import { BackLink } from "@/components/back-link";
 import { LoadingBar } from "@/components/loading-bar";
 import { PageHeader } from "@/components/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -48,16 +49,16 @@ async function GoalDetail({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <>
-      <Link href="/goals" className="text-sm text-muted-foreground underline-offset-4 hover:underline">← Goals</Link>
+      <BackLink href="/goals">Goals</BackLink>
       <PageHeader title={goal.name} icon={goal.doneAt ? <DonePill /> : undefined} description={`Deadline ${formatDate(goal.deadline)}`}>
-        <MarkDone id={goal.id} done={!!goal.doneAt} />
+        <MarkDone id={goal.id} done={!!goal.doneAt} variant="secondary" />
       </PageHeader>
       <div className="mb-6 rounded-xl border bg-surface p-4">
         <GoalProgress name={goal.name} saved={goal.saved} target={goal.target} />
         <div className="mt-2 text-sm tabular-nums">{money(goal.saved)} of {money(goal.target)} saved</div>
       </div>
       {transfers.length === 0 ? (
-        <p className="rounded-xl border bg-surface p-6 text-muted-foreground">Nothing yet. Make a transfer in Activity and pick this goal under For.</p>
+        <p className="rounded-xl border bg-surface p-6 text-muted-foreground">Nothing yet. Make a transfer in <Link href="/activity" className="underline">Activity</Link> and pick this goal under For.</p>
       ) : (
         <div className="rounded-xl border bg-surface max-md:border-0 max-md:bg-transparent">
           <Table>

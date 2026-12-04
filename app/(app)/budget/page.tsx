@@ -99,11 +99,11 @@ function PastMonth({ month }: { month: Month }) {
 async function Totals({ month, leftLabel }: { month: Month; leftLabel: string }) {
   const money = await getMoney();
   return (
-    <dl className="mb-4 grid grid-cols-3 gap-4 rounded-xl border bg-surface p-4">
+    <dl className="mb-4 grid grid-cols-3 gap-2 rounded-xl border bg-surface px-3 py-2.5 md:gap-4 md:p-4">
       {([["Budget", month.budget], ["Spent", month.spent], [leftLabel, month.left]] as const).map(([label, value]) => (
         <div key={label}>
           <dt className="text-sm text-muted-foreground">{label}</dt>
-          <dd className={`font-serif text-2xl tabular-nums ${value < 0 ? "text-destructive" : ""}`}>{money(value)}</dd>
+          <dd className={`font-serif text-lg tabular-nums md:text-2xl ${value < 0 ? "text-destructive" : ""}`}>{money(value)}</dd>
         </div>
       ))}
     </dl>

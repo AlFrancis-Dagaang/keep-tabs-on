@@ -124,6 +124,8 @@ async function Insights({ searchParams }: { searchParams: Search }) {
             <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-sm bg-foreground" />Income</span>
             <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-sm bg-primary" />Spent</span>
           </div>
+          {/* The bars only show amounts on hover, so the chosen month's figures are also written out. */}
+          <p className="mt-2 text-sm tabular-nums">{shortName(month)}: Income {money(income)} · Spent {money(expenses)}</p>
         </section>
       </div>
       <p className="text-xs text-muted-foreground">Moves between your own accounts are left out.</p>

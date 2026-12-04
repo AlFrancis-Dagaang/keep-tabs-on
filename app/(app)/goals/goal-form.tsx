@@ -76,12 +76,12 @@ export function DonePill() {
   return <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-primary-foreground">Done</span>;
 }
 
-export function MarkDone({ id, done }: { id: string; done: boolean }) {
+export function MarkDone({ id, done, variant = "ghost" }: { id: string; done: boolean; variant?: "ghost" | "secondary" }) {
   return (
     <form action={setGoalDone} className="contents">
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="done" value={done ? "0" : "1"} />
-      <Button type="submit" variant="ghost" size="sm">{done ? <RotateCcw /> : <Check />}{done ? "Reopen" : "Mark done"}</Button>
+      <Button type="submit" variant={variant} size="sm">{done ? <RotateCcw /> : <Check />}{done ? "Reopen" : "Mark done"}</Button>
     </form>
   );
 }

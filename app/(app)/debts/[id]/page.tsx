@@ -1,9 +1,9 @@
 import { and, desc, eq, getTableColumns } from "drizzle-orm";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 import { DeleteEntry, EditPayment } from "@/app/(app)/activity/entry-form";
+import { BackLink } from "@/components/back-link";
 import { LoadingBar } from "@/components/loading-bar";
 import { PageHeader } from "@/components/page-header";
 import { SetAside } from "@/components/set-aside";
@@ -49,7 +49,7 @@ async function DebtDetail({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <>
-      <Link href="/debts" className="text-sm text-muted-foreground underline-offset-4 hover:underline">← Debts</Link>
+      <BackLink href="/debts">Debts</BackLink>
       <PageHeader title={debt.name} description={`${directionLabels[debt.direction]} · Deadline ${formatDate(debt.deadline)}`}>
         <PayDebt debt={{ id: debt.id, name: debt.name, left: debt.total - paid, direction: debt.direction }} accounts={balances.accounts} today={today} />
       </PageHeader>

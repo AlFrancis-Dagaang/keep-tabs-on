@@ -51,11 +51,12 @@ export async function deleteCategory(formData: FormData) {
 }
 
 /** Only changes how amounts are shown; stored centavos stay as they are. */
-export async function saveCurrency(formData: FormData) {
+export async function saveCurrency(_previous: { ok: boolean }, formData: FormData): Promise<{ ok: boolean }> {
   const userId = await getUserId();
   const currency = z.enum(currencies).parse(formData.get("currency"));
   await withUser(userId, (tx) =>
     tx.insert(settings).values({ userId, currency, setupDone: true }).onConflictDoUpdate({ target: settings.userId, set: { currency } }),
   );
   refresh();
+  return { ok: true };
 }

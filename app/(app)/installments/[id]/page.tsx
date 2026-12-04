@@ -1,9 +1,9 @@
 import { and, count, desc, eq, gte, lte, min } from "drizzle-orm";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 import { DateFilter } from "@/components/date-filter";
+import { BackLink } from "@/components/back-link";
 import { LoadingBar } from "@/components/loading-bar";
 import { PageHeader } from "@/components/page-header";
 import { SetAside } from "@/components/set-aside";
@@ -61,7 +61,7 @@ async function InstallmentDetail({ params, searchParams }: { params: Promise<{ i
 
   return (
     <>
-      <Link href="/installments" className="text-sm text-muted-foreground underline-offset-4 hover:underline">← Installments</Link>
+      <BackLink href="/installments">Installments</BackLink>
       <PageHeader
         title={installment.name}
         description={`${money(installment.monthlyAmount)} × ${installment.months} · due day ${installment.dueDay} · ${finished ? "Finished" : `Next due ${formatDate(installment.nextDueDate)}${installment.nextDueDate < today ? " · Overdue" : ""}`}${installment.note ? ` · ${installment.note}` : ""}`}

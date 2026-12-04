@@ -1,12 +1,12 @@
 import { and, asc, eq, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 import { AccountIcon } from "@/components/account-icon";
 import { DateFilter } from "@/components/date-filter";
 import { EntryDate } from "@/components/entry-date";
+import { BackLink } from "@/components/back-link";
 import { LoadingBar } from "@/components/loading-bar";
 import { PageHeader } from "@/components/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -69,8 +69,12 @@ async function AccountHistory({ params, searchParams }: { params: Promise<{ id: 
 
   return (
     <>
-      <Link href="/accounts" className="text-sm text-muted-foreground underline-offset-4 hover:underline">← Accounts</Link>
-      <PageHeader title={account.name} icon={<AccountIcon icon={account.icon} name={account.name} />} description={`Balance ${money(current)}`} />
+      <BackLink href="/accounts">Accounts</BackLink>
+      <PageHeader title={account.name} icon={<AccountIcon icon={account.icon} name={account.name} />} description="Every entry that touches this account." />
+      <div className="mb-4 rounded-xl border bg-surface px-4 py-4">
+        <div className="text-sm text-muted-foreground">Balance</div>
+        <div className="font-serif text-4xl font-medium tabular-nums">{money(current)}</div>
+      </div>
       <DateFilter path={`/accounts/${account.id}`} today={today} min={rows[0]?.date ?? today} from={from} to={to} />
       {shown.length === 0 ? (
         <p className="rounded-xl border bg-surface p-6 text-muted-foreground">
