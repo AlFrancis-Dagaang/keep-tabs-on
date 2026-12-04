@@ -251,9 +251,9 @@ Status: todo
 - [ ] After each phase: `pnpm lint`, `pnpm build` and `pnpm test` pass; `docs/design.md` describes what the phase changed; looked at signed in on dev at 390px and desktop
 
 ## T-32: Transfer "For" picker: search, plain labels, one sheet on phone and desktop
-Status: todo
+Status: done
 - [x] Search: on a transfer, "For (optional)" opens the `ChoiceSheet` bottom sheet on phone and desktop (the desktop `Select` is gone). The sheet has a search field that filters the rows by name as you type, and says "No match" when nothing fits
 - [x] Plain labels: rows read "Rent", not "Rent · bill"; they sit under the headings Bills, Debts, Installments and Goals; "None" is the first row; the closed button shows the chosen name with its group as the small line
 - [x] Unchanged: what is saved ("kind:id" in the hidden `setAside` input, validated as today), `loadSetAsideItems`' order and rows, balance math, schema, every server action, the From/To/Category pickers below 9 rows, the hint "Counts toward its Set aside bar. Nothing is paid."
 - [x] Phone fit: rows at least 44px, no sideways scroll at 390px, the search field does not hide the list when the keyboard is open
-- [ ] `pnpm lint`, `pnpm test` and `pnpm build` pass; `docs/design.md` describes the picker; the nine UX-laws questions answered in the plan and again before `/validate`; looked at signed in on dev at 390px and desktop
+- [x] `pnpm lint`, `pnpm test` and `pnpm build` pass; `docs/design.md` describes the picker; the nine UX-laws questions answered in the plan and again before `/validate`; looked at signed in on dev at 390px and desktop
