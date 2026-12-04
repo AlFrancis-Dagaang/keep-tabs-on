@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { Category, Transaction } from "@/db/schema";
 import { setAsideOf, toInput } from "@/lib/money";
 import { usePhone } from "@/lib/use-phone";
@@ -25,7 +25,7 @@ type Options = {
   accounts: { id: string; name: string; balance: number }[];
   categories: Pick<Category, "id" | "name" | "kind" | "icon">[];
   today: string; // YYYY-MM-DD in Asia/Manila, from the server
-  setAsideItems: { value: string; label: string; name: string; group: string }[]; // what a transfer can be set aside for: value is "kind:id"
+  setAsideItems: { value: string; name: string; group: string }[]; // what a transfer can be set aside for: value is "kind:id"
 };
 
 type EditableEntry = Pick<Transaction, "id" | "type" | "amount" | "date" | "accountId" | "toAccountId" | "toName" | "categoryId" | "payee" | "note" | "setAsideBillId" | "setAsideDebtId" | "setAsideGoalId" | "setAsideInstallmentId">;
@@ -202,26 +202,12 @@ function Fields({ accounts, categories, today, setAsideItems, entry, onSaved }: 
 }
 
 function SetAsideField({ state, items, value, onChange }: { state: FormState; items: Options["setAsideItems"]; value: string; onChange: (value: string) => void }) {
+  const choices = [{ value: "", label: "None" }, ...items.map((item) => ({ value: item.value, label: item.name, group: item.group }))];
   return (
     <Field label="For (optional)" name="setAside" state={state}>
-      {/* An item can't have an empty value, so "None" is sent as blank by the hidden input. */}
+      {/* The sheet only holds the choice, so the form gets it from this hidden input ("" is None). */}
       <input type="hidden" name="setAside" value={value} />
-      <Select value={value || NONE} onValueChange={(next) => onChange(next === NONE ? "" : next)}>
-        <SelectTrigger id="setAside" className="w-full" {...invalid(state, "setAside")}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={NONE}>None</SelectItem>
-          {[...new Set(items.map((item) => item.group))].map((group) => (
-            <SelectGroup key={group}>
-              <SelectLabel>{group}</SelectLabel>
-              {items.filter((item) => item.group === group).map((item) => (
-                <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>
-              ))}
-            </SelectGroup>
-          ))}
-        </SelectContent>
-      </Select>
+      <ChoiceSheet id="setAside" title="For" value={value} onChange={onChange} choices={choices} placeholder="None" invalid={!!state.errors?.setAside} />
       <p className="text-sm text-muted-foreground">Counts toward its Set aside bar. Nothing is paid.</p>
     </Field>
   );
@@ -406,7 +392,6 @@ function Field({ label, name, state, children }: { label: string; name: FieldNam
 }
 
 const OTHER = "other";
-const NONE = "none";
 
 function linkOf(entry: Parameters<typeof setAsideOf>[0]) {
   const link = setAsideOf(entry);

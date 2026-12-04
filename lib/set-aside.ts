@@ -12,7 +12,7 @@ export async function loadSetAsideItems(tx: Tx, userId: string) {
   ] as const;
   const groups = await Promise.all(named.map(async ([kind, group, table]) => {
     const rows = await tx.select({ id: table.id, name: table.name }).from(table).where(eq(table.userId, userId)).orderBy(asc(table.name));
-    return rows.map((row) => ({ value: `${kind}:${row.id}`, label: `${row.name} · ${kind}`, name: row.name, group }));
+    return rows.map((row) => ({ value: `${kind}:${row.id}`, name: row.name, group }));
   }));
   return groups.flat();
 }

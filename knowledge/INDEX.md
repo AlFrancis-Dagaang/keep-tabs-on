@@ -67,3 +67,4 @@ One line per file, newest last: `- [Title](path) — one-line hook`
 - [T-28](tasks/T-28.md) — Phone cards part 1: category icons, hero block, icon cards on Overview and Activity, Add entry hero
 - [Drop the floating Insights button](decisions/2026-12-03-drop-floating-insights.md) — reverses the T-27 follow-up: the + is the only floating button, Insights stays in More and the sidebar
 - [T-30](tasks/T-30.md) — UX-laws polish in six phases: finished screens after Add entry and payments, "Saving…" labels, page-shaped loading, grouped sidebar and Activity search, a review of the remaining pages, and the rule in CLAUDE.md
+- [T-32](tasks/T-32.md) — Transfer "For" picker: searchable grouped sheet with plain names on phone and desktop (UI only)
