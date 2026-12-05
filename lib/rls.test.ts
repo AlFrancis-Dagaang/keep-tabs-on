@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { accounts, bills, budgetMonths, categories, debts, goals, installments, transactions } from "../db/schema";
+import { accounts, bills, budgetMonths, categories, debts, goals, installments, transactionItems, transactions } from "../db/schema";
 import { withUser } from "./db";
 
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
@@ -41,6 +41,33 @@ describe.skipIf(!process.env.DATABASE_URL)("RLS", () => {
       expect(await withUser(b, (tx) => tx.select().from(categories))).toEqual([]);
       expect(await withUser(b, (tx) => tx.select().from(transactions))).toEqual([]);
       expect(await withUser(a, (tx) => tx.select().from(transactions))).toHaveLength(1);
+    } finally {
+      await withUser(a, async (tx) => {
+        await tx.delete(transactions).where(eq(transactions.accountId, account.id));
+        await tx.delete(categories).where(eq(categories.userId, a));
+        await tx.delete(accounts).where(eq(accounts.id, account.id));
+      });
+    }
+  });
+
+  it("hides one user's expense items from another and removes them with the entry", async () => {
+    const [a, b] = [randomUUID(), randomUUID()];
+    const [account] = await withUser(a, (tx) => tx.insert(accounts).values({ userId: a, name: "RLS test" }).returning());
+    try {
+      const [category] = await withUser(a, (tx) => tx.insert(categories).values({ userId: a, name: "RLS test", kind: "spending" }).returning());
+      const [entry] = await withUser(a, (tx) =>
+        tx.insert(transactions).values({ userId: a, type: "expense", amount: 300, date: "2026-11-11", accountId: account.id, categoryId: category.id }).returning(),
+      );
+      await withUser(a, (tx) =>
+        tx.insert(transactionItems).values([{ userId: a, transactionId: entry.id, name: "Rice", amount: 100, position: 0 }, { userId: a, transactionId: entry.id, name: "Eggs", amount: 200, position: 1 }]),
+      );
+
+      expect(await withUser(b, (tx) => tx.select().from(transactionItems))).toEqual([]);
+      await expect(withUser(b, (tx) => tx.insert(transactionItems).values({ userId: a, transactionId: entry.id, name: "planted", amount: 1, position: 2 }))).rejects.toThrow();
+      expect(await withUser(a, (tx) => tx.select().from(transactionItems))).toHaveLength(2);
+
+      await withUser(a, (tx) => tx.delete(transactions).where(eq(transactions.id, entry.id)));
+      expect(await withUser(a, (tx) => tx.select().from(transactionItems))).toEqual([]);
     } finally {
       await withUser(a, async (tx) => {
         await tx.delete(transactions).where(eq(transactions.accountId, account.id));

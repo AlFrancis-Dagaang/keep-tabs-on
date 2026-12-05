@@ -3,11 +3,11 @@
 import { and, count, eq, gt, ne, sql, sum } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
-import { bills, categories, debts, goals, installments, transactions } from "@/db/schema";
+import { bills, categories, debts, goals, installments, transactionItems, transactions } from "@/db/schema";
 import { getUserId } from "@/lib/auth/server";
 import { loadBalances } from "@/lib/balances";
 import { withUser } from "@/lib/db";
-import { balancesAfterEdit, formatDate, installmentDueAfterRemove, isLinked, maxPaymentAmount, parseMoney, previousDueDate } from "@/lib/money";
+import { balancesAfterEdit, formatDate, installmentDueAfterRemove, isLinked, maxPaymentAmount, parseItems, parseMoney, previousDueDate } from "@/lib/money";
 import { getMoney } from "@/lib/settings";
 
 const fields = ["type", "accountId", "toAccountId", "toName", "categoryId", "amount", "date", "payee", "note", "setAside", "paidTo"] as const;
@@ -51,20 +51,27 @@ const entryInput = z.discriminatedUnion("type", [
     .refine((entry) => entry.toAccountId !== entry.accountId, { path: ["toAccountId"], message: "Pick a different account." }),
 ]);
 
-/** Records an income, expense or transfer (to an account or to a name), or with an id edits one. Refuses when it would take an account below zero. */
+/** Records an income, expense or transfer (to an account or to a name), or with an id edits one. An expense may carry itemName/itemAmount lists: then its amount is their sum. Refuses when it would take an account below zero. */
 export async function saveEntry(_: FormState, formData: FormData): Promise<FormState> {
   const userId = await getUserId();
   const money = await getMoney();
   const values = Object.fromEntries(fields.map((field) => [field, String(formData.get(field) ?? "")])) as Record<Field, string>;
   const id = formData.get("id") ? z.uuid().parse(formData.get("id")) : undefined;
+  // Checked first: with items the posted amount is only their sum, so their message is the useful one.
+  const names = formData.getAll("itemName").map(String);
+  const split = names.length ? parseItems(names, formData.getAll("itemAmount").map(String)) : undefined;
+  if (split && "error" in split) return { values, errors: { amount: split.error } };
   const parsed = entryInput.safeParse(values);
   if (!parsed.success) {
     const { fieldErrors } = z.flattenError(parsed.error);
     return { values, errors: Object.fromEntries(Object.entries(fieldErrors).map(([field, messages]) => [field, messages?.[0]])) };
   }
+  if (split && parsed.data.type !== "expense") return { values, errors: { type: "Only an expense can be split into items." } };
 
   const { setAside, ...entry } = { setAside: "", ...parsed.data };
+  if (split) entry.amount = split.total;
   let saved: Saved | undefined;
+  let entryId = id;
   let categoryName: string | undefined;
   const errors = await withUser(userId, async (tx): Promise<FormState["errors"]> => {
     const { accounts, entries, balance } = await loadBalances(tx, userId, { lock: true });
@@ -105,11 +112,12 @@ export async function saveEntry(_: FormState, formData: FormData): Promise<FormS
       const short = balancesAfterEdit(accounts, entries, id, row);
       if (short) return { amount: `This would take ${short.name} below zero.` };
       await tx.update(transactions).set(row).where(and(eq(transactions.id, id), eq(transactions.userId, userId)));
+      await tx.delete(transactionItems).where(eq(transactionItems.transactionId, id));
     } else {
       if (entry.type !== "income" && balance(from.id)! < entry.amount) {
         return { amount: `Only ${money(balance(from.id)!)} in ${from.name}.` };
       }
-      await tx.insert(transactions).values({ userId, ...row });
+      [{ id: entryId }] = await tx.insert(transactions).values({ userId, ...row }).returning({ id: transactions.id });
       const to = entry.type === "transfer" ? accounts.find((account) => account.id === entry.toAccountId) : undefined;
       const sign = { income: "+", expense: "−", transfer: "" }[entry.type];
       saved = {
@@ -125,6 +133,7 @@ export async function saveEntry(_: FormState, formData: FormData): Promise<FormS
         category: categoryName,
       };
     }
+    if (split) await tx.insert(transactionItems).values(split.items.map((item, position) => ({ userId, transactionId: entryId!, ...item, position })));
   });
   if (errors) return { values, errors };
   refresh();

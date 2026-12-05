@@ -17,7 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { Category, Transaction } from "@/db/schema";
-import { setAsideOf, toInput } from "@/lib/money";
+import { maxItems, parseMoney, setAsideOf, toInput } from "@/lib/money";
 import { usePhone } from "@/lib/use-phone";
 import { deleteEntry, editPayment, saveEntry, type FormState, type Saved } from "./actions";
 
@@ -28,7 +28,7 @@ type Options = {
   setAsideItems: { value: string; name: string; group: string }[]; // what a transfer can be set aside for: value is "kind:id"
 };
 
-type EditableEntry = Pick<Transaction, "id" | "type" | "amount" | "date" | "accountId" | "toAccountId" | "toName" | "categoryId" | "payee" | "note" | "setAsideBillId" | "setAsideDebtId" | "setAsideGoalId" | "setAsideInstallmentId">;
+type EditableEntry = Pick<Transaction, "id" | "type" | "amount" | "date" | "accountId" | "toAccountId" | "toName" | "categoryId" | "payee" | "note" | "setAsideBillId" | "setAsideDebtId" | "setAsideGoalId" | "setAsideInstallmentId"> & { items?: { name: string; amount: number }[] };
 
 // Below 768px the dialog is a full-screen sheet with big touch targets (PhoneFields); from 768px up it is the dialog with selects (Fields).
 const phoneSheet = "inset-0 top-0 left-0 flex h-dvh max-h-none w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 p-0 sm:max-w-none";
@@ -121,6 +121,7 @@ function Fields({ accounts, categories, today, setAsideItems, entry, onSaved }: 
     amount: toInput(entry.amount), date: entry.date, payee: entry.payee ?? "", note: entry.note ?? "", setAside: linkOf(entry), paidTo: "",
   }) };
   const [type, setType] = useState<Transaction["type"]>(entry?.type ?? "expense");
+  const [items, setItems] = useState<Item[] | null>(entry?.items?.length ? entry.items.map((item) => ({ name: item.name, amount: toInput(item.amount) })) : null); // null: not split
   const [toOther, setToOther] = useState(!!entry?.toName); // a transfer to someone outside your accounts
   const [setAside, setSetAside] = useState((saved.values?.setAside ?? (entry && linkOf(entry))) || "");
   const [fromId, setFromId] = useState(() => state.values?.accountId || (entry ? "" : lastAccount(accounts)));
@@ -141,6 +142,7 @@ function Fields({ accounts, categories, today, setAsideItems, entry, onSaved }: 
     onSaved(saved.saved);
   }, [saved, onSaved]);
 
+  const split = type === "expense" ? items : null;
   const kind = type === "income" ? "income" : "spending";
   const choices = categories.filter((category) => category.kind === kind);
   return (
@@ -193,8 +195,9 @@ function Fields({ accounts, categories, today, setAsideItems, entry, onSaved }: 
         </>
       )}
       <Field label={`Amount (${symbol})`} name="amount" state={state}>
-        <Input id="amount" name="amount" inputMode="decimal" placeholder="0.00" className="tabular-nums" defaultValue={state.values?.amount} {...invalid(state, "amount")} />
+        <Input key={split ? "sum" : "own"} id="amount" name="amount" inputMode="decimal" placeholder="0.00" className="tabular-nums" readOnly={!!split} {...(split ? { value: toInput(splitSum(split)) } : { defaultValue: state.values?.amount })} {...invalid(state, "amount")} />
       </Field>
+      {type === "expense" && <ItemsField items={items} onChange={setItems} />}
       <Field label="Date" name="date" state={state}>
         <Input id="date" name="date" type="date" defaultValue={state.values?.date ?? today} {...invalid(state, "date")} />
       </Field>
@@ -205,6 +208,38 @@ function Fields({ accounts, categories, today, setAsideItems, entry, onSaved }: 
         <Button type="submit" disabled={pending}>{pending ? "Saving…" : entry ? "Save changes" : "Add entry"}</Button>
       </DialogFooter>
     </form>
+  );
+}
+
+type Item = { name: string; amount: string };
+
+const splitSum = (items: Item[]) => items.reduce((sum, item) => sum + (parseMoney(item.amount) ?? 0), 0);
+
+// An expense made of named parts (the groceries): the amount becomes their sum. Posted as parallel itemName / itemAmount lists.
+function ItemsField({ items, onChange, big }: { items: Item[] | null; onChange: (items: Item[] | null) => void; big?: boolean }) {
+  const blank = { name: "", amount: "" };
+  if (!items) return <Button type="button" variant="secondary" className={big ? "h-12" : undefined} onClick={() => onChange([blank, blank])}>Split into items</Button>;
+  const set = (i: number, patch: Partial<Item>) => onChange(items.map((item, j) => (j === i ? { ...item, ...patch } : item)));
+  return (
+    <div className="grid gap-2">
+      <Label>Items</Label>
+      {items.map((item, i) => (
+        <div key={i} className="grid grid-cols-[1fr_7rem_auto] items-center gap-2">
+          <Input name="itemName" aria-label={`Item ${i + 1} name`} placeholder="Rice" maxLength={60} className={big ? "h-12" : undefined} value={item.name} onChange={(event) => set(i, { name: event.target.value })} />
+          <Input name="itemAmount" inputMode="decimal" aria-label={`Item ${i + 1} amount`} placeholder="0.00" className={`tabular-nums ${big ? "h-12" : ""}`} value={item.amount} onChange={(event) => set(i, { amount: event.target.value })} />
+          <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={`Remove item ${i + 1}`} disabled={items.length <= 2} onClick={() => onChange(items.filter((_, j) => j !== i))}>
+            <Trash2 />
+          </Button>
+        </div>
+      ))}
+      <div className="flex justify-between">
+        <Button type="button" variant="secondary" className={big ? "h-11" : undefined} disabled={items.length >= maxItems} onClick={() => onChange([...items, blank])}>
+          <Plus />
+          Add item
+        </Button>
+        <Button type="button" variant="ghost" className={big ? "h-11" : undefined} onClick={() => onChange(null)}>Don&apos;t split</Button>
+      </div>
+    </div>
   );
 }
 
@@ -254,6 +289,7 @@ function PhoneFields({ accounts, categories, today, setAsideItems, entry, onSave
   const [accountId, setAccountId] = useState(() => entry?.accountId ?? lastAccount(accounts));
   const [to, setTo] = useState(entry?.toName ? OTHER : entry?.toAccountId ?? ""); // an account id, OTHER for a name, or none yet
   const [categoryId, setCategoryId] = useState(entry?.categoryId ?? "");
+  const [items, setItems] = useState<Item[] | null>(entry?.items?.length ? entry.items.map((item) => ({ name: item.name, amount: toInput(item.amount) })) : null); // null: not split
   const [setAside, setSetAside] = useState(entry ? linkOf(entry) : "");
   // "Someone else" as the source is an income: the To account becomes the Account.
   const pickFrom = (value: string) => {
@@ -274,9 +310,11 @@ function PhoneFields({ accounts, categories, today, setAsideItems, entry, onSave
     onSaved(saved.saved);
   }, [saved, onSaved, entry, accountId]);
 
+  const split = type === "expense" ? items : null;
   const kind = type === "income" ? "income" : "spending";
   const transfer = type === "transfer";
-  const amountSize = amountLength <= 8 ? "text-6xl" : amountLength <= 11 ? "text-5xl" : "text-4xl"; // so 18,900.00 and more still fit
+  const shownLength = split ? toInput(splitSum(split)).length : amountLength;
+  const amountSize = shownLength <= 8 ? "text-6xl" : shownLength <= 11 ? "text-5xl" : "text-4xl"; // so 18,900.00 and more still fit
   const accountChoices = accounts.map((account) => ({ value: account.id, label: account.name, detail: money(account.balance), icon: <Tile><Wallet className="size-5" /></Tile> }));
   return (
     <form key={JSON.stringify(saved.values ?? {})} action={action} className="flex min-h-0 flex-1 flex-col">
@@ -313,7 +351,9 @@ function PhoneFields({ accounts, categories, today, setAsideItems, entry, onSave
               aria-label={`Amount (${symbol})`}
               autoFocus={!entry}
               className={`h-auto w-full min-w-0 border-0 bg-transparent p-0 text-center font-serif shadow-none tabular-nums focus-visible:ring-0 dark:bg-transparent placeholder:text-primary-foreground/60 ${amountSize}`}
-              defaultValue={state.values?.amount}
+              key={split ? "sum" : "own"}
+              readOnly={!!split}
+              {...(split ? { value: toInput(splitSum(split)) } : { defaultValue: state.values?.amount })}
               onChange={(event) => setAmountLength(event.target.value.length)}
               {...invalid(state, "amount")}
             />
@@ -322,6 +362,7 @@ function PhoneFields({ accounts, categories, today, setAsideItems, entry, onSave
         </div>
       </div>
       <div className="grid flex-1 grid-cols-1 content-start gap-4 overflow-y-auto px-4 py-4">
+        {type === "expense" && <ItemsField items={items} onChange={setItems} big />}
         {transfer ? (
           <div className="grid gap-2">
             <div className="grid grid-cols-[1fr_auto_1fr] items-stretch gap-1">

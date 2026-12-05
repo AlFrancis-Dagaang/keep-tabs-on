@@ -291,3 +291,12 @@ Status: done
 - [x] Unchanged: net worth figure, balances, account page and form, `saveEntry` and its validation, schema, To "Someone else…", editing existing entries
 - [x] `pnpm lint`, `pnpm test` and `pnpm build` pass; `docs/design.md` describes both
 
+## T-36: Grouped expense (one entry, many items)
+Status: done
+- [x] Add and Edit entry on an expense: "Split into items" with name and amount rows (2 to 30); the amount is their sum
+- [x] Activity shows a grouped expense as one row with an "N items" line that opens to its items; totals, hero, subtotals, budget and Insights count it once
+- [x] Edit replaces the items; Remove deletes them with the entry; the amount always equals the sum
+- [x] Only expenses can have items; linked entries cannot
+- [x] Unchanged: balance math and the >= 0 checks, ungrouped entries, search, category and What field
+- [x] `pnpm lint`, `pnpm test` (DB tests 3 times) and `pnpm build` pass; additive migration on dev; `docs/design.md` describes it
+

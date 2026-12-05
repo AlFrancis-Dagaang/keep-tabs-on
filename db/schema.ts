@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { type AnyPgColumn, bigint, boolean, check, date, pgPolicy, pgTable, smallint, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { type AnyPgColumn, bigint, boolean, check, date, index, pgPolicy, pgTable, smallint, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 
 // The user withUser() put in the transaction's claims. Every table's policy compares user_id to this.
 export const currentUserId = sql`(current_setting('request.jwt.claims', true)::json->>'sub')::uuid`;
@@ -222,3 +222,21 @@ export type Installment = typeof installments.$inferSelect;
 export type Debt = typeof debts.$inferSelect;
 export type Goal = typeof goals.$inferSelect;
 export type BudgetMonth = typeof budgetMonths.$inferSelect;
+
+// What a grouped expense was made of. transactions.amount stays the sum, so balances and totals never read this table.
+export const transactionItems = pgTable(
+  "transaction_items",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull(),
+    transactionId: uuid("transaction_id").notNull().references(() => transactions.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    amount: bigint({ mode: "number" }).notNull(), // centavos
+    position: smallint().notNull(),
+  },
+  (t) => [
+    index("transaction_items_transaction_id").on(t.transactionId),
+    check("transaction_items_amount", sql`${t.amount} > 0`),
+    ownRows(t.userId),
+  ],
+).enableRLS();

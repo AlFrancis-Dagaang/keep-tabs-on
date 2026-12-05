@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type InsightEntry, accountHistory, balanceOf, balancesAfterEdit, billsDueSoon, billStatus, type BudgetExpense, budgetFor, budgetHistory, currencySymbol, debtLeft, type Entry, formatDate, formatMoney, formatTime, installmentDueAfterRemove, isLinked, likePattern, manilaMonth, maxPaymentAmount, monthChange, monthlyTrend, monthRange, monthTotals, netWorth, nextDueDate, parseMoney, parseRange, periodTotals, previousDueDate, previousMonth, progressBlocks, setAsideOf, spendingByCategory, startingForBalance, toInput } from "./money";
+import { type InsightEntry, accountHistory, balanceOf, balancesAfterEdit, billsDueSoon, billStatus, type BudgetExpense, budgetFor, budgetHistory, currencySymbol, debtLeft, type Entry, formatDate, formatMoney, formatTime, installmentDueAfterRemove, isLinked, likePattern, manilaMonth, maxPaymentAmount, monthChange, monthlyTrend, monthRange, monthTotals, netWorth, nextDueDate, parseItems, parseMoney, parseRange, periodTotals, previousDueDate, previousMonth, progressBlocks, setAsideOf, spendingByCategory, startingForBalance, toInput } from "./money";
 
 describe("parseMoney", () => {
   it("reads pesos into integer centavos", () => {
@@ -483,5 +483,19 @@ describe("debtLeft", () => {
   it("says paid off or collected when nothing is left", () => {
     expect(debtLeft(0, false, money)).toBe("Paid off");
     expect(debtLeft(0, true, money)).toBe("Collected");
+  });
+});
+
+describe("parseItems", () => {
+  it("returns the items in centavos and their sum", () => {
+    expect(parseItems([" Rice ", "Eggs"], ["320", "120.50"])).toEqual({ items: [{ name: "Rice", amount: 32000 }, { name: "Eggs", amount: 12050 }], total: 44050 });
+  });
+
+  it("refuses fewer than 2, more than 30, a blank name or a bad amount", () => {
+    expect(parseItems(["Rice"], ["320"])).toHaveProperty("error");
+    expect(parseItems(Array(31).fill("x"), Array(31).fill("1"))).toHaveProperty("error");
+    expect(parseItems(["Rice", " "], ["320", "5"])).toHaveProperty("error");
+    expect(parseItems(["Rice", "Eggs"], ["320", "0"])).toHaveProperty("error");
+    expect(parseItems(["Rice", "Eggs"], ["320", "-5"])).toHaveProperty("error");
   });
 });

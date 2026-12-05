@@ -276,3 +276,20 @@ export function formatTime(moment: Date): string {
 export function likePattern(q: string): string {
   return `%${q.trim().replace(/[\\%_]/g, "\\$&")}%`;
 }
+
+export const maxItems = 30;
+
+/** The rows of a split expense, from the form's parallel name and amount lists: 2 to 30 items, a name and an amount above zero each. */
+export function parseItems(names: string[], amounts: string[]): { items: { name: string; amount: number }[]; total: number } | { error: string } {
+  if (names.length < 2) return { error: "Add at least 2 items, or turn the split off." };
+  if (names.length > maxItems) return { error: `Keep it to ${maxItems} items.` };
+  const items: { name: string; amount: number }[] = [];
+  for (const [i, raw] of names.entries()) {
+    const name = raw.trim();
+    const amount = parseMoney(amounts[i] ?? "");
+    if (!name || name.length > 60) return { error: `Item ${i + 1} needs a name under 60 characters.` };
+    if (!amount) return { error: `Item ${i + 1} needs an amount above zero, like 120.50.` };
+    items.push({ name, amount });
+  }
+  return { items, total: items.reduce((sum, item) => sum + item.amount, 0) };
+}

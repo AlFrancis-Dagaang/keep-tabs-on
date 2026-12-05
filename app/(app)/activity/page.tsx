@@ -16,7 +16,7 @@ import { RowActions } from "@/components/row-actions";
 import { TypeFilter } from "@/components/type-filter";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { accounts, categories, transactions, type Transaction } from "@/db/schema";
+import { accounts, categories, transactionItems, transactions, type Transaction } from "@/db/schema";
 import { getUserId } from "@/lib/auth/server";
 import { loadBalances } from "@/lib/balances";
 import { loadSetAsideItems } from "@/lib/set-aside";
@@ -31,7 +31,21 @@ const PER_PAGE = 25;
 const toAccounts = alias(accounts, "to_accounts");
 
 type Search = Promise<{ type?: string; from?: string; to?: string; all?: string; q?: string; page?: string }>;
-type Row = Pick<Transaction, "type" | "payee" | "paidTo" | "note" | "toName" | "billId" | "debtId" | "goalId" | "installmentId" | "setAsideBillId" | "setAsideDebtId" | "setAsideGoalId" | "setAsideInstallmentId"> & { setAsideName?: string | null; account: string; toAccount: string | null; category: string | null; categoryIcon: string | null };
+type Item = { name: string; amount: number };
+type Money = (centavos: number) => string;
+type Row = Pick<Transaction, "type" | "payee" | "paidTo" | "note" | "toName" | "billId" | "debtId" | "goalId" | "installmentId" | "setAsideBillId" | "setAsideDebtId" | "setAsideGoalId" | "setAsideInstallmentId"> & { items: Item[]; setAsideName?: string | null; account: string; toAccount: string | null; category: string | null; categoryIcon: string | null };
+
+// The parts of a grouped expense, opened by a click on "N items".
+function Members({ items, money }: { items: Item[]; money: Money }) {
+  return (
+    <details>
+      <summary className="flex min-h-11 cursor-pointer items-center text-sm text-muted-foreground md:min-h-0">{items.length} items</summary>
+      <ul className="grid gap-1 pb-1 text-sm text-muted-foreground">
+        {items.map((item, i) => <li key={i} className="flex justify-between gap-3"><span>{item.name}</span><span className="tabular-nums">{money(item.amount)}</span></li>)}
+      </ul>
+    </details>
+  );
+}
 
 const dash = <span className="text-muted-foreground">—</span>;
 const note = { head: "Note", cell: (row: Row) => <TableCell data-label={row.note ? "Note" : undefined} className="text-muted-foreground">{row.note}</TableCell> };
@@ -40,19 +54,20 @@ const categoryName = (row: Row) =>
 // The payee (the source, on income) is the row's name and the category sits under it; with no payee the category is the name, as on the phone cards.
 const details = {
   head: "Details",
-  cell: (row: Row) => (
+  cell: (row: Row, money: Money) => (
     <TableCell data-label="Details">
       <span className={cn("block", !row.payee && categoryName(row) === "Uncategorized" && "text-muted-foreground")}>
         {row.payee ?? categoryName(row)}
         {row.paidTo && <span className="text-muted-foreground"> · To {row.paidTo}</span>}
       </span>
       {row.payee && <span className="block text-sm text-muted-foreground">{categoryName(row)}</span>}
+      {row.items.length > 0 && <Members items={row.items} money={money} />}
     </TableCell>
   ),
 };
 const account = { head: "Account", cell: (row: Row) => <TableCell data-label="Account">{row.type === "transfer" ? `${row.account} → ${row.toAccount ?? row.toName}` : row.account}</TableCell> };
 // Only the columns that fit the type; "All" mixes the three, so it keeps one shared set.
-const columns: Record<"all" | Transaction["type"], { head: string; cell: (row: Row) => React.ReactNode }[]> = {
+const columns: Record<"all" | Transaction["type"], { head: string; cell: (row: Row, money: Money) => React.ReactNode }[]> = {
   all: [details, account, note],
   expense: [details, account, note],
   income: [details, account, note],
@@ -83,8 +98,8 @@ async function Activity({ searchParams }: { searchParams: Search }) {
   const q = search.q?.trim() || undefined;
   // No range in the URL means today; all=1 is how "All dates" is asked for.
   const { from, to } = explicit.from || explicit.to ? explicit : all ? {} : { from: today, to: today };
-  const where = and(eq(transactions.userId, userId), type && eq(transactions.type, type), from ? gte(transactions.date, from) : undefined, to ? lte(transactions.date, to) : undefined, q ? or(ilike(transactions.payee, likePattern(q)), ilike(transactions.note, likePattern(q)), ilike(categories.name, likePattern(q))) : undefined);
-  const { balances, choices, earliest, rows: found, setAsideItems, dayTotals, matching, page } = await withUser(userId, async (tx) => {
+  const where = and(eq(transactions.userId, userId), type && eq(transactions.type, type), from ? gte(transactions.date, from) : undefined, to ? lte(transactions.date, to) : undefined, q ? or(ilike(transactions.payee, likePattern(q)), ilike(transactions.note, likePattern(q)), ilike(categories.name, likePattern(q)), sql`"transactions"."id" in (select "transaction_id" from "transaction_items" where "name" ilike ${likePattern(q)})`) : undefined);
+  const { balances, choices, earliest, rows: found, setAsideItems, dayTotals, matching, page, parts } = await withUser(userId, async (tx) => {
     const [{ n: matching }] = await tx.select({ n: count() }).from(transactions).leftJoin(categories, eq(transactions.categoryId, categories.id)).where(where);
     // An out-of-range page shows the last one.
     const page = Math.min(Math.max(Math.floor(Number(search.page)) || 1, 1), Math.max(Math.ceil(matching / PER_PAGE), 1));
@@ -108,18 +123,19 @@ async function Activity({ searchParams }: { searchParams: Search }) {
       .from(transactions).leftJoin(categories, eq(transactions.categoryId, categories.id))
       .where(and(where, inArray(transactions.date, [...new Set(rows.map((row) => row.date))])))
       .groupBy(transactions.date, transactions.type);
+    const parts = !rows.length ? [] : await tx.select().from(transactionItems).where(inArray(transactionItems.transactionId, rows.map((row) => row.id))).orderBy(asc(transactionItems.position));
     return {
       balances: await loadBalances(tx, userId),
       choices: await tx.select({ id: categories.id, name: categories.name, kind: categories.kind, icon: categories.icon })
         .from(categories).where(eq(categories.userId, userId)).orderBy(asc(categories.name)),
       setAsideItems: await loadSetAsideItems(tx, userId),
       earliest: (await tx.select({ date: min(transactions.date) }).from(transactions).where(eq(transactions.userId, userId)))[0].date,
-      rows, dayTotals, matching, page,
+      rows, dayTotals, matching, page, parts,
     };
   });
   const rows = found.map((row) => {
     const link = setAsideOf(row);
-    return { ...row, setAsideName: link && setAsideItems.find((item) => item.value === `${link.kind}:${link.id}`)?.name };
+    return { ...row, items: parts.filter((part) => part.transactionId === row.id), setAsideName: link && setAsideItems.find((item) => item.value === `${link.kind}:${link.id}`)?.name };
   });
   const isToday = from === today && to === today;
   const typeHref = (t?: string, withQ = true) => {
@@ -217,7 +233,9 @@ async function Activity({ searchParams }: { searchParams: Search }) {
                             ]}
                           />
                         }
-                      />
+                      >
+                        {row.items.length > 0 && <Members items={row.items} money={money} />}
+                      </IconCard>
                     );
                   })}
                 </section>
@@ -247,7 +265,7 @@ async function Activity({ searchParams }: { searchParams: Search }) {
                       <TableRow>
                         <TableCell className="pl-4 tabular-nums"><EntryDate date={row.date} today={today} loggedAt={row.createdAt} />
                         </TableCell>
-                        {cols.map((col) => <Fragment key={col.head}>{col.cell(row)}</Fragment>)}
+                        {cols.map((col) => <Fragment key={col.head}>{col.cell(row, money)}</Fragment>)}
                         <TableCell data-card="end" className="text-right tabular-nums">{sign}{money(row.amount)}</TableCell>
                         <TableCell data-card="actions" className="pr-4 text-right">
                           <RowActions
