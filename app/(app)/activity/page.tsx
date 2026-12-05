@@ -8,6 +8,7 @@ import { CategoryIcon } from "@/components/category-icon";
 import { HeroBlock } from "@/components/hero-block";
 import { IconCard, Tile } from "@/components/icon-card";
 import { EntryDate } from "@/components/entry-date";
+import { LinkRow } from "@/components/link-row";
 import { LoadingBar } from "@/components/loading-bar";
 import { MonthPicker } from "@/components/month-picker";
 import { PageHeader } from "@/components/page-header";
@@ -266,7 +267,7 @@ async function Activity({ searchParams }: { searchParams: Search }) {
                           <TableCell colSpan={cols.length + 3} className="pl-4 text-sm text-muted-foreground"><span className="font-medium text-foreground">{row.date === today ? "Today" : formatDate(row.date)}</span> · {dayLine(row.date)}</TableCell>
                         </TableRow>
                       )}
-                      <TableRow>
+                      <LinkRow href={`/activity/${row.id}`}>
                         <TableCell className="pl-4 tabular-nums"><EntryDate date={row.date} today={today} loggedAt={row.createdAt} />
                         </TableCell>
                         {cols.map((col) => <Fragment key={col.head}>{col.cell(row, money)}</Fragment>)}
@@ -279,7 +280,7 @@ async function Activity({ searchParams }: { searchParams: Search }) {
                             ]}
                           />
                         </TableCell>
-                      </TableRow>
+                      </LinkRow>
                       </Fragment>
                     );
                   })}
