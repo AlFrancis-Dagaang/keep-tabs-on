@@ -83,6 +83,8 @@ async function Insights({ searchParams }: { searchParams: Search }) {
           : `You spent ${money(expenses)} in ${monthName(month)}${change ? `, ${change > 0 ? "up" : "down"} ${Math.abs(change)}% from ${monthName(before)}` : ""}. ${Math.round((where[0].amount / expenses) * 100)}% went to ${where[0].name}.${income > 0 ? ` You have ${money(left)} left of ${money(income)} income.` : ""}`}
       </p>
 
+      <Link href={`/wrapped?month=${month.slice(0, 7)}`} className="-mt-2 flex min-h-11 items-center text-sm font-medium text-primary">Read {monthName(month)}&apos;s front page →</Link>
+
       <div className="grid items-start gap-4 md:grid-cols-[1.1fr_1fr]">
         <section className="rounded-xl border bg-surface p-4">
           <h3 className="mb-3 text-sm font-semibold">Where it went</h3>

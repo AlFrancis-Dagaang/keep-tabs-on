@@ -300,3 +300,13 @@ Status: done
 - [x] Unchanged: balance math and the >= 0 checks, ungrouped entries, search, category and What field
 - [x] `pnpm lint`, `pnpm test` (DB tests 3 times) and `pnpm build` pass; additive migration on dev; `docs/design.md` describes it
 
+
+## T-37: Wrapped: a daily and monthly tabloid
+Status: todo
+- [ ] Day edition: a newspaper-style page for one day (masthead with the date, a headline, by the numbers, top spend, where it went, bills/debts/installments paid, a quiet-day line when nothing was spent). Previous/next arrows; today shows as "Today so far" and is marked not final; every earlier day is a closed edition
+- [ ] Month edition: the same style for one month (headline, income / spent / left, vs last month, biggest day and biggest single expense, no-spend days, daily average, top 3 categories, most repeated "What", budget verdict). Previous/next arrows, never past this month
+- [ ] Any past day or month with entries opens its edition with nothing to backfill (November 2026 included); a day or month before the first entry says so instead of showing zeros
+- [ ] Figures use the Insights definitions: income and expense only, transfers left out, a grouped expense counts once at its sum, Manila calendar. The copy is a template filled with the numbers (no AI)
+- [ ] Reachable from the sidebar and the phone More sheet, with a link from Insights to that month's edition; prints cleanly (black on white) so the browser's Save as PDF works
+- [ ] Unchanged: schema, balance math, every server action, Insights' own figures
+- [ ] `pnpm lint`, `pnpm test` and `pnpm build` pass; `docs/design.md` describes it; the nine UX-laws questions answered in the plan and again before `/validate`; looked at signed in on dev at 390px and desktop, on a day and on the month with entries

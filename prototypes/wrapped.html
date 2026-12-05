@@ -1,0 +1,189 @@
+<!doctype html>
+<!-- Covers: T-37. Throwaway mock of the Wrapped tabloid: a day edition and a month edition, each in a LOUD (newsprint, shouting headlines) and a QUIET (app look, newspaper layout) style, on phone, desktop and as a printed / Save-as-PDF sheet. Sample numbers only, not real data. The copy is a template filled with numbers (no AI). Transfers between own accounts are left out. Use the buttons at the top to switch. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototype: wrapped</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Source+Serif+4:ital,wght@0,400;0,600;0,700;0,900;1,400&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#faf9f5;--surface:#fff;--raised:#f0eee6;--line:#e3e1d8;--fg:#1f1e1c;--muted:#6e6b63;--clay:#c96442;--green:#0f7a47}
+@media (prefers-color-scheme:dark){:root{--bg:#1f1f1e;--surface:#262624;--raised:#30302e;--line:#3a3a37;--fg:#eceae3;--muted:#a3a19a;--green:#4cc38a}}
+*{box-sizing:border-box}
+body{margin:0;background:#cfc9bb;font-family:"Instrument Sans",system-ui,sans-serif;color:#1f1e1c;padding:20px}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:6px}
+.ctl button{border:1px solid #111;background:#fff;border-radius:999px;padding:10px 18px;font:600 14px "Instrument Sans";min-height:44px;cursor:pointer}
+.ctl button.on{background:#111;color:#fff}
+.say{max-width:760px;margin:0 auto 16px;text-align:center;font-size:13px;color:#444}
+.stage{display:flex;gap:32px;justify-content:center;align-items:flex-start;flex-wrap:wrap}
+.col{display:flex;flex-direction:column;align-items:center;gap:8px}
+.col h2{font:500 14px "Instrument Sans";margin:0;color:#444}
+.phone{width:375px;height:780px;background:var(--bg);border-radius:36px;border:8px solid #111;overflow:hidden;display:flex;flex-direction:column}
+.desk{width:880px;height:700px;background:var(--bg);border-radius:12px;border:6px solid #111;overflow:hidden;display:flex}
+.side{width:150px;border-right:1px solid var(--line);background:var(--surface);padding:16px 12px;font-size:14px;color:var(--muted);display:grid;gap:12px;align-content:start;color:var(--muted)}
+.side .on{color:var(--fg);font-weight:600}
+.scroll{flex:1;overflow-y:auto;container-type:inline-size}
+.nav{height:64px;border-top:1px solid var(--line);background:var(--surface);display:grid;grid-template-columns:repeat(5,1fr);font-size:11px;color:var(--muted);text-align:center;align-items:center}
+.nav .on{color:var(--fg);font-weight:600}
+.sheet{width:560px;background:#fff;color:#000;border:1px solid #999;box-shadow:0 6px 18px #0003;padding:32px 36px;aspect-ratio:210/297;overflow:hidden}
+
+/* ---------- shared edition bits ---------- */
+.ed{padding:16px}
+.ed .pick{display:flex;align-items:center;gap:4px;margin-bottom:12px}
+.ed .pick button{width:44px;height:44px;border-radius:12px;font-size:18px;cursor:pointer}
+.ed .pick .t{flex:1;text-align:center;font:600 15px "Instrument Sans"}
+.ed .pick .t small{display:block;font:400 12px "Instrument Sans";opacity:.7}
+.num{font-variant-numeric:tabular-nums}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:2px solid currentColor;border-radius:12px;overflow:hidden;margin-bottom:10px}
+.seg span{min-height:44px;display:grid;place-items:center;font:600 14px "Instrument Sans";opacity:.65}
+.loud .seg span.on,.quiet .seg span.on{opacity:1}
+.loud .seg span.on{background:#14130f;color:#f2eedf}.quiet .seg span.on{background:var(--fg);color:var(--bg)}
+.grid2{display:grid;gap:14px}
+@container (min-width:600px){.ed{padding:26px 36px}.grid2{grid-template-columns:1.15fr 1fr}.span2{grid-column:1/-1}}
+.bars{display:flex;align-items:flex-end;gap:2px;height:64px}
+.bars i{flex:1;min-width:2px;border-radius:2px 2px 0 0}
+
+/* ---------- LOUD: newsprint ---------- */
+.loud{background:#f2eedf;color:#14130f;font-family:"Source Serif 4",Georgia,serif}
+.loud .pick button{background:#14130f;color:#f2eedf;border:0}
+.loud .mast{text-align:center;border-top:6px double #14130f;border-bottom:3px solid #14130f;padding:8px 0 6px;margin-bottom:6px}
+.loud .mast h1{font:900 clamp(30px,11cqw,64px)/.95 "Source Serif 4",serif;letter-spacing:-.02em;margin:0;text-transform:uppercase}
+.loud .dateline{display:flex;justify-content:space-between;font:600 11px "Instrument Sans";text-transform:uppercase;letter-spacing:.08em;border-bottom:1px solid #14130f;padding:5px 0;margin-bottom:12px}
+.loud .extra{display:inline-block;background:#c0392b;color:#fff;font:700 11px "Instrument Sans";letter-spacing:.14em;padding:3px 8px;margin-bottom:6px}
+.loud h2.hl{font:900 clamp(30px,10cqw,56px)/.98 "Source Serif 4",serif;text-transform:uppercase;margin:0 0 8px;letter-spacing:-.01em}
+.loud .deck{font:italic 400 17px/1.35 "Source Serif 4",serif;margin:0 0 14px;border-left:4px solid #c0392b;padding-left:10px}
+.loud .stats{display:grid;grid-template-columns:repeat(3,1fr);border:2px solid #14130f;margin-bottom:14px}
+.loud .stats div{padding:8px 6px;text-align:center;border-right:1px solid #14130f}
+.loud .stats div:last-child{border:0}
+.loud .stats small{display:block;font:600 10px "Instrument Sans";letter-spacing:.1em;text-transform:uppercase}
+.loud .stats b{font:900 clamp(16px,5cqw,28px) "Source Serif 4",serif}
+.loud .box{border-top:3px solid #14130f;padding-top:6px}
+.loud .box h3{font:700 12px "Instrument Sans";letter-spacing:.12em;text-transform:uppercase;margin:0 0 8px}
+.loud .row{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px dotted #14130f88;font-size:15px}
+.loud .row b{font-weight:700}
+.loud .pull{font:900 italic 24px/1.1 "Source Serif 4",serif;border-top:2px solid #14130f;border-bottom:2px solid #14130f;padding:10px 0;text-align:center}
+.loud .bars i{background:#14130f}.loud .bars i.hi{background:#c0392b}
+.loud .brief{font-size:15px;line-height:1.4;margin:0}
+.loud .foot{font:600 10px "Instrument Sans";letter-spacing:.1em;text-transform:uppercase;text-align:center;border-top:3px double #14130f;padding-top:6px;margin-top:14px}
+
+/* ---------- QUIET: app look ---------- */
+.quiet{background:var(--bg);color:var(--fg)}
+.quiet .pick button{background:var(--surface);color:var(--fg);border:1px solid var(--line)}
+.quiet .mast{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--fg);padding-bottom:6px;margin-bottom:12px}
+.quiet .mast h1{font:600 15px "Source Serif 4",serif;margin:0;letter-spacing:.01em}
+.quiet .mast span{font-size:12px;color:var(--muted)}
+.quiet .extra{font-size:12px;color:var(--clay);font-weight:600;margin-bottom:4px;display:block}
+.quiet h2.hl{font:600 clamp(26px,8cqw,40px)/1.08 "Source Serif 4",serif;margin:0 0 8px}
+.quiet .deck{color:var(--muted);font-size:15px;line-height:1.45;margin:0 0 14px}
+.quiet .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.quiet .stats div{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.quiet .stats small{display:block;color:var(--muted);font-size:12px}
+.quiet .stats b{font:500 clamp(16px,5cqw,24px) "Source Serif 4",serif}
+.quiet .box{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.quiet .box h3{font:600 14px "Instrument Sans";margin:0 0 10px}
+.quiet .row{display:flex;justify-content:space-between;gap:8px;padding:6px 0;font-size:14px;border-bottom:1px solid var(--line)}
+.quiet .row:last-child{border:0}
+.quiet .row b{font-weight:600}
+.quiet .pull{font:500 italic 20px/1.2 "Source Serif 4",serif;color:var(--clay);padding:6px 2px}
+.quiet .bars i{background:var(--fg);opacity:.75}.quiet .bars i.hi{background:var(--clay);opacity:1}
+.quiet .brief{font-size:14px;line-height:1.5;margin:0}
+.quiet .foot{font-size:12px;color:var(--muted);text-align:center;margin-top:14px}
+
+/* ---------- print sheet (monochrome, one A4) ---------- */
+.sheet .ed{padding:0}
+.sheet .loud,.sheet .quiet{background:#fff;color:#000}
+.sheet .pick,.sheet .nopr{display:none}
+.sheet .stats div{background:#fff;border-color:#000}
+.sheet .box{background:#fff;border-color:#000;border-radius:0}
+.sheet .bars i,.sheet .bars i.hi{background:#000;opacity:1}
+.sheet .extra{background:#000!important;color:#fff!important}
+.sheet .scroll{container-type:inline-size}
+</style>
+</head>
+<body>
+<div class="ctl" id="ctl"></div>
+<p class="say" id="say"></p>
+<div class="stage" id="stage"></div>
+
+<script>
+const php=n=>"₱"+n.toLocaleString("en-US",{maximumFractionDigits:0});
+// Sample day: Sat 22 Nov 2026. Sample month: Nov 2026 (30 days).
+const day={title:"Saturday, 22 November 2026",no:"Edition No. 326",income:0,spent:1284,left:-1284,
+  top:{name:"Groceries (4 items)",amount:740,where:"SM Hypermarket"},
+  cats:[["Food",940],["Transport",180],["Bills",164]],
+  paid:[["Spotify","Bill",164]],
+  more:"Coffee ×2 at ₱100 each"};
+const month={title:"November 2026",no:"Monthly Edition",income:38500,spent:24310,left:14190,change:-8,prev:"October",
+  bigDay:["Sat 1 Nov",9450],bigOne:["Rent",8000],quiet:6,avg:810,
+  cats:[["Housing",8000],["Food",6420],["Bills",4180],["Transport",2310],["Everything else",3400]],
+  repeat:["Coffee",14,2170],budget:"4 of 5 limits kept. Food went ₱420 over its ₱6,000."};
+// 30 sample days, ₱ spent per day, 6 are zero; day 1 is the biggest.
+const perDay=[9450,420,860,0,310,1480,640,0,720,1200,380,0,950,2100,540,180,0,880,1330,260,0,640,1284,310,900,0,470,1150,720,2350];
+
+const state={ed:"day",style:"loud"};
+function bars(){const m=Math.max(...perDay);return `<div class="bars">${perDay.map((v,i)=>`<i class="${v===m?"hi":""}" style="height:${Math.max(4,v/m*100)}%"></i>`).join("")}</div>`}
+const rows=a=>a.map(r=>`<div class="row"><span>${r[0]}</span><b class="num">${php(r[1])}</b></div>`).join("");
+
+function edition(kind,style,printing){
+  const L=style==="loud";
+  const d=day,m=month;
+  const pick=kind==="day"
+    ?`<div class="pick"><button aria-label="Previous day">‹</button><div class="t">${d.title}<small>Closed edition</small></div><button aria-label="Next day">›</button></div>`
+    :`<div class="pick"><button aria-label="Previous month">‹</button><div class="t">${m.title}<small>Closed edition</small></div><button aria-label="Next month" style="opacity:.4">›</button></div>`;
+  const mast=L
+    ?`<div class="mast"><h1>The Keep Tabs ${kind==="day"?"Daily":"Monthly"}</h1></div><div class="dateline"><span>${kind==="day"?d.title:m.title}</span><span>${kind==="day"?d.no:m.no}</span><span>Price: free</span></div>`
+    :`<div class="mast"><h1>Keep tabs · ${kind==="day"?"Daily":"Monthly"}</h1><span>${kind==="day"?d.title:m.title}</span></div>`;
+  let body;
+  if(kind==="day"){
+    const hl=L?`Spent ${php(d.spent)}. Groceries stole the show.`:`A ${php(d.spent)} Saturday, mostly groceries.`;
+    const deck=L?`Nothing came in, ${php(d.spent)} went out. One ${php(d.top.amount)} grocery run at ${d.top.where} was ${Math.round(d.top.amount/d.spent*100)}% of the day.`
+      :`No income today. ${Math.round(d.cats[0][1]/d.spent*100)}% of what you spent went to ${d.cats[0][0]}, and ${php(d.top.amount)} of it was one grocery run.`;
+    body=`${L?'<span class="extra">EXTRA · THE DAY IN MONEY</span>':'<span class="extra">The day in money</span>'}
+      <h2 class="hl">${hl}</h2><p class="deck">${deck}</p>
+      <div class="stats"><div><small>In</small><b class="num">${php(d.income)}</b></div><div><small>Out</small><b class="num">${php(d.spent)}</b></div><div><small>Entries</small><b class="num">6</b></div></div>
+      <div class="grid2">
+        <section class="box"><h3>${L?"Biggest spend":"Top spend"}</h3><div class="row"><span>${d.top.name}</span><b class="num">${php(d.top.amount)}</b></div><div class="row"><span>${d.more}</span><b class="num">${php(200)}</b></div></section>
+        <section class="box"><h3>Where it went</h3>${rows(d.cats)}</section>
+        <section class="box span2"><h3>Bills, debts and installments paid</h3>${d.paid.map(p=>`<div class="row"><span>${p[0]} · ${p[1]}</span><b class="num">${php(p[2])}</b></div>`).join("")}</section>
+        <p class="pull span2">${L?"“Coffee twice. Again.”":"Coffee twice today."}</p>
+      </div>`;
+  }else{
+    const hl=L?`November: ${php(m.spent)} gone, ${php(m.left)} saved.`:`November: you spent ${php(m.spent)}, down ${Math.abs(m.change)}% from October.`;
+    const deck=L?`Spending fell ${Math.abs(m.change)}% from ${m.prev}. Rent took the biggest bite, and ${m.quiet} days cost nothing.`
+      :`You earned ${php(m.income)} and kept ${php(m.left)}. ${Math.round(m.cats[0][1]/m.spent*100)}% went to ${m.cats[0][0]}, and ${m.quiet} days were no-spend days.`;
+    body=`${L?'<span class="extra">SPECIAL EDITION · THE MONTH IN MONEY</span>':'<span class="extra">The month in money</span>'}
+      <h2 class="hl">${hl}</h2><p class="deck">${deck}</p>
+      <div class="stats"><div><small>Income</small><b class="num">${php(m.income)}</b></div><div><small>Spent</small><b class="num">${php(m.spent)}</b></div><div><small>Left</small><b class="num">${php(m.left)}</b></div></div>
+      <div class="grid2">
+        <section class="box span2"><h3>Spending, day by day</h3>${bars()}<p class="brief" style="margin-top:8px">Biggest day: ${m.bigDay[0]}, ${php(m.bigDay[1])}. Biggest single expense: ${m.bigOne[0]}, ${php(m.bigOne[1])}.</p></section>
+        <section class="box"><h3>Where it went</h3>${rows(m.cats)}</section>
+        <section class="box"><h3>The numbers</h3>
+          <div class="row"><span>Daily average</span><b class="num">${php(m.avg)}</b></div>
+          <div class="row"><span>No-spend days</span><b class="num">${m.quiet} of 30</b></div>
+          <div class="row"><span>Most repeated</span><b class="num">${m.repeat[0]} ×${m.repeat[1]}</b></div>
+          <div class="row"><span>vs ${m.prev}</span><b class="num">${m.change}%</b></div></section>
+        <section class="box span2"><h3>Budget verdict</h3><p class="brief">${m.budget}</p></section>
+        <p class="pull span2">${L?"“"+m.repeat[1]+" coffees. "+php(m.repeat[2])+". We noticed.”":m.repeat[1]+" coffees came to "+php(m.repeat[2])+"."}</p>
+      </div>`;
+  }
+  const seg=`<div class="seg nopr"><span class="${kind==="day"?"on":""}">Day</span><span class="${kind==="month"?"on":""}">Month</span></div>`;
+  return `<div class="ed ${L?"loud":"quiet"}">${printing?"":seg+pick}${mast}${body}<div class="foot">${L?"All figures from your own entries · transfers between your accounts left out":"Transfers between your own accounts are left out."}</div></div>`;
+}
+
+function render(){
+  const {ed,style}=state;
+  const btn=(k,v,t)=>`<button class="${state[k]===v?"on":""}" onclick="state.${k}='${v}';render()">${t}</button>`;
+  document.getElementById("ctl").innerHTML=btn("ed","day","Day edition")+btn("ed","month","Month edition")+btn("style","loud","Loud tabloid")+btn("style","quiet","Quiet newspaper");
+  document.getElementById("say").textContent=style==="loud"
+    ?"LOUD: newsprint paper, a shouting masthead and headlines. Fun, but a tinted page that fights the app's calm look."
+    :"QUIET: the app's own colours and cards with a newspaper masthead and serif headline. Calmer, feels like part of the app.";
+  const nav=`<div class="nav"><span>Overview</span><span>Accounts</span><span>Activity</span><span>Bills</span><span class="on">More ▸ Wrapped</span></div>`;
+  document.getElementById("stage").innerHTML=`
+    <div class="col"><h2>Phone (375px) · More sheet lists “Wrapped”</h2><div class="phone"><div class="scroll">${edition(ed,style)}</div>${nav}</div></div>
+    <div class="col"><h2>Desktop · sidebar row “Wrapped” under Insights</h2><div class="desk"><div class="side"><span>Overview</span><span>Accounts</span><span>Activity</span><span>Recurring bills</span><span>Plan ahead ▸</span><span>Insights</span><span class="on">Wrapped</span><span>Settings</span></div><div class="scroll">${edition(ed,style)}</div></div></div>
+    <div class="col"><h2>Printed / Save as PDF (A4, black and white, no arrows)</h2><div class="sheet"><div class="scroll" style="overflow:hidden">${edition(ed,style,true)}</div></div></div>`;
+}
+render();
+</script>
+</body>
+</html>

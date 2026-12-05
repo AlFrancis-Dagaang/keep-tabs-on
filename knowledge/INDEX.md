@@ -74,3 +74,5 @@ One line per file, newest last: `- [Title](path) — one-line hook`
 - [T-35](tasks/T-35.md) — Account cards split by net worth on phone and desktop, and a transfer From "Someone else" that saves as income
 - [T-36](tasks/T-36.md) — Grouped expense: one entry with many items (new items table), shown as one row that opens to its items
 - [Check the schema before drawing the mock](lessons/2026-12-05-check-schema-before-mock.md) — "like To" was not symmetric: From has a required account, so the mock had to carry a decision
+- [One read-only look at production](decisions/2026-12-05-owner-allowed-one-production-read.md) — owner-approved exception to the no-production rule, for a spending analysis; the pasted app_user password is in the transcript
+- [T-37](tasks/T-37.md) — Wrapped: a daily and monthly tabloid edition, computed on read from existing entries (no schema), November works with no backfill
