@@ -3,7 +3,7 @@ import { alias } from "drizzle-orm/pg-core";
 import Link from "next/link";
 import { Fragment, Suspense } from "react";
 import { cn } from "cn";
-import { ArrowLeftRight, Camera, Search, X } from "lucide-react";
+import { ArrowLeftRight, Camera, Image as ImageIcon, List, Search, X } from "lucide-react";
 import { CategoryIcon } from "@/components/category-icon";
 import { HeroBlock } from "@/components/hero-block";
 import { IconCard, Tile } from "@/components/icon-card";
@@ -210,8 +210,8 @@ async function Activity({ searchParams }: { searchParams: Search }) {
           </div>
           <div className="mb-4 flex flex-wrap gap-2 max-md:[&>button]:flex-1">
             <ViewToggle
-              className="w-full md:order-last md:ml-auto md:w-48"
-              items={[{ label: "List", href: typeHref(type, true, false), current: !photos }, { label: "Photos", href: typeHref(type, true, true), current: photos }]}
+              className="w-full md:order-last md:ml-auto md:w-56"
+              items={[{ label: "List", href: typeHref(type, true, false), current: !photos, icon: <List /> }, { label: "Photos", href: typeHref(type, true, true), current: photos, icon: <ImageIcon /> }]}
             />
             <form action="/activity" role="search" className="relative w-full md:w-64">
               {type && <input type="hidden" name="type" value={type} />}
