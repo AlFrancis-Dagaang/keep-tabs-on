@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, ilike, inArray, lte, min, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, lte, min, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import Link from "next/link";
 import { Fragment, Suspense } from "react";
@@ -13,8 +13,10 @@ import { LoadingBar } from "@/components/loading-bar";
 import { MonthPicker } from "@/components/month-picker";
 import { PageHeader } from "@/components/page-header";
 import { Pager } from "@/components/pager";
+import { PhotoGrid } from "@/components/photo-grid";
 import { RowActions } from "@/components/row-actions";
 import { TypeFilter } from "@/components/type-filter";
+import { ViewToggle } from "@/components/view-toggle";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { accounts, categories, transactionItems, transactions, type Transaction } from "@/db/schema";
@@ -29,9 +31,10 @@ import { getMoney } from "@/lib/settings";
 
 const types: Transaction["type"][] = ["income", "expense", "transfer"];
 const PER_PAGE = 25;
+const PHOTOS_PER_PAGE = 36;
 const toAccounts = alias(accounts, "to_accounts");
 
-type Search = Promise<{ type?: string; from?: string; to?: string; all?: string; q?: string; page?: string }>;
+type Search = Promise<{ type?: string; from?: string; to?: string; all?: string; q?: string; page?: string; view?: string }>;
 type Item = { name: string; amount: number };
 type Money = (centavos: number) => string;
 type Row = Pick<Transaction, "type" | "payee" | "paidTo" | "note" | "toName" | "billId" | "debtId" | "goalId" | "installmentId" | "setAsideBillId" | "setAsideDebtId" | "setAsideGoalId" | "setAsideInstallmentId"> & { id: string; date: string; amount: number; photo: string | null; items: Item[]; setAsideName?: string | null; account: string; toAccount: string | null; category: string | null; categoryIcon: string | null };
@@ -98,13 +101,17 @@ async function Activity({ searchParams }: { searchParams: Search }) {
   const explicit = parseRange(search.from, search.to);
   const all = search.all === "1";
   const q = search.q?.trim() || undefined;
-  // No range in the URL means today; all=1 is how "All dates" is asked for.
-  const { from, to } = explicit.from || explicit.to ? explicit : all ? {} : { from: today, to: today };
+  const photos = search.view === "photos";
+  // No range in the URL means today; all=1 is how "All dates" is asked for, and the Photos view starts there too.
+  const { from, to } = explicit.from || explicit.to ? explicit : all || photos ? {} : { from: today, to: today };
   const where = and(eq(transactions.userId, userId), type && eq(transactions.type, type), from ? gte(transactions.date, from) : undefined, to ? lte(transactions.date, to) : undefined, q ? or(ilike(transactions.payee, likePattern(q)), ilike(transactions.note, likePattern(q)), ilike(categories.name, likePattern(q)), sql`"transactions"."id" in (select "transaction_id" from "transaction_items" where "name" ilike ${likePattern(q)})`) : undefined);
+  // Photos is the same list narrowed to entries with a picture, 36 a page.
+  const shown = photos ? and(where, isNotNull(transactions.photo)) : where;
+  const per = photos ? PHOTOS_PER_PAGE : PER_PAGE;
   const { balances, choices, earliest, rows: found, setAsideItems, dayTotals, matching, page, parts } = await withUser(userId, async (tx) => {
-    const [{ n: matching }] = await tx.select({ n: count() }).from(transactions).leftJoin(categories, eq(transactions.categoryId, categories.id)).where(where);
+    const [{ n: matching }] = await tx.select({ n: count() }).from(transactions).leftJoin(categories, eq(transactions.categoryId, categories.id)).where(shown);
     // An out-of-range page shows the last one.
-    const page = Math.min(Math.max(Math.floor(Number(search.page)) || 1, 1), Math.max(Math.ceil(matching / PER_PAGE), 1));
+    const page = Math.min(Math.max(Math.floor(Number(search.page)) || 1, 1), Math.max(Math.ceil(matching / per), 1));
     const rows = await tx
       .select({
         id: transactions.id, type: transactions.type, accountId: transactions.accountId, toAccountId: transactions.toAccountId, categoryId: transactions.categoryId, amount: transactions.amount, date: transactions.date, createdAt: transactions.createdAt, payee: transactions.payee,
@@ -116,16 +123,16 @@ async function Activity({ searchParams }: { searchParams: Search }) {
       .innerJoin(accounts, eq(transactions.accountId, accounts.id))
       .leftJoin(toAccounts, eq(transactions.toAccountId, toAccounts.id))
       .leftJoin(categories, eq(transactions.categoryId, categories.id))
-      .where(where)
+      .where(shown)
       .orderBy(desc(transactions.date), desc(transactions.createdAt))
-      .limit(PER_PAGE).offset((page - 1) * PER_PAGE);
+      .limit(per).offset((page - 1) * per);
     // A day can straddle two pages, so its subtotal is summed over the whole day, not the rows shown.
-    const dayTotals = !rows.length ? [] : await tx
+    const dayTotals = !rows.length || photos ? [] : await tx
       .select({ date: transactions.date, type: transactions.type, sum: sql<number>`coalesce(sum(${transactions.amount}), 0)::float8`, n: count() })
       .from(transactions).leftJoin(categories, eq(transactions.categoryId, categories.id))
       .where(and(where, inArray(transactions.date, [...new Set(rows.map((row) => row.date))])))
       .groupBy(transactions.date, transactions.type);
-    const parts = !rows.length ? [] : await tx.select().from(transactionItems).where(inArray(transactionItems.transactionId, rows.map((row) => row.id))).orderBy(asc(transactionItems.position));
+    const parts = !rows.length || photos ? [] : await tx.select().from(transactionItems).where(inArray(transactionItems.transactionId, rows.map((row) => row.id))).orderBy(asc(transactionItems.position));
     return {
       balances: await loadBalances(tx, userId),
       choices: await tx.select({ id: categories.id, name: categories.name, kind: categories.kind, icon: categories.icon })
@@ -140,8 +147,8 @@ async function Activity({ searchParams }: { searchParams: Search }) {
     return { ...row, items: parts.filter((part) => part.transactionId === row.id), setAsideName: link && setAsideItems.find((item) => item.value === `${link.kind}:${link.id}`)?.name };
   });
   const isToday = from === today && to === today;
-  const typeHref = (t?: string, withQ = true) => {
-    const query = new URLSearchParams({ ...(t && { type: t }), ...(explicit.from && { from: explicit.from }), ...(explicit.to && { to: explicit.to }), ...(all && { all: "1" }), ...(withQ && q && { q }) }).toString();
+  const typeHref = (t?: string, withQ = true, view = photos) => {
+    const query = new URLSearchParams({ ...(t && { type: t }), ...(explicit.from && { from: explicit.from }), ...(explicit.to && { to: explicit.to }), ...(all && { all: "1" }), ...(view && { view: "photos" }), ...(withQ && q && { q }) }).toString();
     return query ? `/activity?${query}` : "/activity";
   };
   const pageHref = (n: number) => {
@@ -164,6 +171,15 @@ async function Activity({ searchParams }: { searchParams: Search }) {
   const monthName = from && monthRange(`${from.slice(0, 8)}01`).to === to && from.endsWith("-01") ? new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "UTC" }).format(new Date(`${from}T00:00:00Z`)) : undefined;
   const heroLabel = monthName ? `Spent in ${monthName}` : isToday ? "Spent today" : from || to ? "Spent in this range" : "Spent, all dates";
   const days = [...new Set(rows.map((row) => row.date))];
+  const monthTitle = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+  // Rows arrive newest first, so a month's tiles are already together.
+  const photoGroups = photos ? rows.reduce<{ heading: string; tiles: { id: string; version: string; caption: string; amount: string; day: string }[] }[]>((groups, row) => {
+    const heading = monthTitle.format(new Date(`${row.date.slice(0, 7)}-01T00:00:00Z`));
+    const tile = { id: row.id, version: row.photo!.slice(-10), caption: row.payee ?? categoryName(row), amount: `${{ income: "+", expense: "−", transfer: "" }[row.type]}${money(row.amount)}`, day: formatDate(row.date) };
+    if (groups.at(-1)?.heading === heading) groups.at(-1)!.tiles.push(tile);
+    else groups.push({ heading, tiles: [tile] });
+    return groups;
+  }, []) : [];
 
   return (
     <>
@@ -193,22 +209,32 @@ async function Activity({ searchParams }: { searchParams: Search }) {
             ))}
           </div>
           <div className="mb-4 flex flex-wrap gap-2 max-md:[&>button]:flex-1">
+            <ViewToggle
+              className="w-full md:order-last md:ml-auto md:w-48"
+              items={[{ label: "List", href: typeHref(type, true, false), current: !photos }, { label: "Photos", href: typeHref(type, true, true), current: photos }]}
+            />
             <form action="/activity" role="search" className="relative w-full md:w-64">
               {type && <input type="hidden" name="type" value={type} />}
               {explicit.from && <input type="hidden" name="from" value={explicit.from} />}
               {explicit.to && <input type="hidden" name="to" value={explicit.to} />}
               {all && <input type="hidden" name="all" value="1" />}
+              {photos && <input type="hidden" name="view" value="photos" />}
               <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input type="search" name="q" defaultValue={q} aria-label="Search entries" placeholder="Search payee, note or category" className="pr-10 pl-9 max-md:h-11" />
               {q && <Link href={typeHref(type, false)} aria-label="Clear search" className="absolute top-1/2 right-2 flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-accent"><X className="size-4" /></Link>}
             </form>
             <TypeFilter items={[undefined, ...types].map((t) => ({ label: t ?? "All types", href: typeHref(t), current: t === type }))} />
-            <MonthPicker path="/activity" today={today} min={earliest ?? today} from={from} to={to} keep={{ ...(type && { type }), ...(q && { q }) }} defaultsToToday />
+            <MonthPicker path="/activity" today={today} min={earliest ?? today} from={from} to={to} keep={{ ...(type && { type }), ...(q && { q }), ...(photos && { view: "photos" }) }} defaultsToToday={!photos} />
           </div>
           {rows.length === 0 ? (
             <p className="rounded-xl border bg-surface p-6 text-muted-foreground">
-              {q ? `No ${type ? `${type} ` : ""}entries match “${q}”${isToday ? " today" : from || to ? " in this range" : ""}.` : isToday ? `No ${type ? `${type} ` : ""}entries today. Log one with Add entry.` : from || to ? `No ${type ? `${type} ` : ""}entries in this range.` : type ? `No ${type} entries yet. Log one with Add entry.` : "No entries yet. Log one with Add entry."}
+              {photos ? "No photos here. Add a photo to an entry and it shows up here. Try All types or a wider date range." : q ? `No ${type ? `${type} ` : ""}entries match “${q}”${isToday ? " today" : from || to ? " in this range" : ""}.` : isToday ? `No ${type ? `${type} ` : ""}entries today. Log one with Add entry.` : from || to ? `No ${type ? `${type} ` : ""}entries in this range.` : type ? `No ${type} entries yet. Log one with Add entry.` : "No entries yet. Log one with Add entry."}
             </p>
+          ) : photos ? (
+            <>
+              <PhotoGrid groups={photoGroups} />
+              <Pager page={page} pages={Math.ceil(matching / per)} total={matching} per={per} href={pageHref} />
+            </>
           ) : (
             <>
             <div className="grid gap-4 md:hidden">

@@ -331,3 +331,14 @@ Status: todo
 - [ ] Another user's or a missing entry id is a 404
 - [ ] Unchanged: balance math and the >= 0 checks, every figure, search, filters, paging, the photo storage and route
 - [ ] `pnpm lint`, `pnpm test` and `pnpm build` pass; `docs/design.md` describes it; the nine UX-laws questions answered in the plan and again before `/validate`; looked at signed in on dev at 390px and desktop
+
+## T-41: A List | Photos toggle on Activity
+Status: todo
+- [ ] Activity has a List | Photos toggle (`view=photos` in the URL). List is the default and is Activity as it is now; Photos shows only entries that have a photo, as a grid grouped under month headings, newest first. Phone: toggle is the first control, full width, 44px; desktop: at the right end of the filter row
+- [ ] The type filter, the search and the month picker keep working in Photos and keep the view when changed; switching view keeps the type, range and search
+- [ ] Photos opens on all dates when no range is given (List still opens on today); "All dates" shows in the picker
+- [ ] Phone grid is 2 columns with a caption over each picture (what, amount, day); desktop is 4 columns. 36 photos a page with the existing pager; changing a filter returns to page 1
+- [ ] Tapping a tile opens that entry's page; only thumbnails load, lazily, never a full-size photo
+- [ ] Nothing found shows a message that says why and what to try
+- [ ] Unchanged: List view, totals grid, balance math, every figure, the entry page, photo storage and the photo route, schema, the sidebar
+- [ ] `pnpm lint`, `pnpm test` and `pnpm build` pass; `docs/design.md` describes it; the nine UX-laws questions answered in the plan and again before `/validate`; looked at signed in on dev at 390px and desktop, with real photos
