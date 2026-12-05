@@ -560,7 +560,8 @@ function PaymentFields({ payment, accounts, accountLabel, paidToLabel, amountLoc
 }
 
 /** `what` and `consequence` word the confirm for a payment ("Remove this payment?", what changes) instead of an entry. */
-export function DeleteEntry({ id, label, what = "entry", consequence }: { id: string; label: string; what?: string; consequence?: string }) {
+export function DeleteEntry({ id, label, what = "entry", consequence, after }: { id: string; label: string; what?: string; consequence?: string; after?: string }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string>();
   return (
@@ -586,7 +587,10 @@ export function DeleteEntry({ id, label, what = "entry", consequence }: { id: st
           action={async (formData) => {
             const result = await deleteEntry(formData);
             if (result.error) setError(result.error);
-            else setOpen(false);
+            else {
+              setOpen(false);
+              if (after) router.push(after);
+            }
           }}
         >
           <input type="hidden" name="id" value={id} />

@@ -1,0 +1,47 @@
+<!doctype html>
+<!-- Covers: T-39. Throwaway mock of the entry page: the Activity list with the camera dot, and the page that opens when you tap an entry (details, a photo card, Edit and Remove) on phone and desktop, with a photo / no photo / grouped-expense / bill-payment variant. Sample data only. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prototype: entry page</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Source+Serif+4:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#faf9f5;--surface:#fff;--raised:#f0eee6;--line:#e3e1d8;--fg:#1f1e1c;--muted:#6e6b63;--clay:#c96442;--green:#0f7a47}
+@media (prefers-color-scheme:dark){:root{--bg:#1f1f1e;--surface:#262624;--raised:#30302e;--line:#3a3a37;--fg:#eceae3;--muted:#a3a19a;--green:#4cc38a}}
+*{box-sizing:border-box}body{margin:0;background:#cfc9bb;font-family:"Instrument Sans",system-ui,sans-serif;color:var(--fg);padding:24px}
+.g{display:flex;gap:26px;justify-content:center;align-items:flex-start;flex-wrap:wrap}.col{display:flex;flex-direction:column;align-items:center;gap:8px}.col h2{font:600 14px "Instrument Sans";margin:0;color:#222}.col p{font-size:12.5px;color:#444;margin:0;text-align:center;max-width:375px}
+.phone{width:375px;height:700px;background:var(--bg);border-radius:36px;border:8px solid #111;overflow:hidden;padding:12px 14px;position:relative}
+.desk{width:900px;height:560px;background:var(--bg);border-radius:12px;border:6px solid #111;overflow:hidden;display:flex}.side{width:150px;border-right:1px solid var(--line);background:var(--surface);padding:16px 12px;font-size:14px;color:var(--muted);display:grid;gap:12px;align-content:start}.side .on{color:var(--fg);font-weight:600}.main{flex:1;padding:22px 30px;overflow:hidden}
+.back{min-height:44px;display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:500}
+.hero{margin:2px 2px 12px}.hero .amt{font:500 40px/1 "Source Serif 4",serif;font-variant-numeric:tabular-nums}.hero .amt.in{color:var(--green)}.hero .nm{font:600 18px "Instrument Sans";margin-top:6px}.hero .sub{font-size:13px;color:var(--muted);margin-top:2px}
+.pill{display:inline-block;font:500 12px "Instrument Sans";background:var(--raised);border-radius:999px;padding:3px 10px;margin-right:6px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;margin-bottom:12px;overflow:hidden}
+.photo{height:210px;background:linear-gradient(135deg,#e7b27a,#b9633b);position:relative}.photo .bar{position:absolute;left:10px;right:10px;bottom:10px;display:flex;gap:8px}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;font:500 14px "Instrument Sans";background:#fffe;color:#111;border:0}
+.btn.line{background:var(--surface);color:var(--fg);border:1px solid var(--line)}.btn.bad{background:var(--surface);color:#b3261e;border:1px solid var(--line)}.btn.pri{background:var(--clay);color:#fff}
+.add{height:110px;border:2px dashed var(--line);border-radius:16px;display:grid;place-items:center;text-align:center;font-weight:500;margin-bottom:12px;background:var(--surface)}.add small{display:block;color:var(--muted);font-weight:400;font-size:12px}
+.kv{display:grid}.kv div{display:flex;justify-content:space-between;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);font-size:14px}.kv div:last-child{border:0}.kv span{color:var(--muted)}.kv b{font-weight:500;text-align:right}
+.act{display:flex;gap:8px}.act .btn{flex:1}
+.cap{font-size:13px;padding:10px 14px}
+.row{display:flex;gap:12px;align-items:center;padding:12px 14px}.tile{width:42px;height:42px;border-radius:12px;background:var(--raised);position:relative;display:grid;place-items:center;font-size:18px;flex:none}
+.tile .cam{position:absolute;right:-5px;top:-5px;width:18px;height:18px;border-radius:50%;background:var(--clay);color:#fff;font-size:10px;display:grid;place-items:center}
+.row .t{flex:1;min-width:0;display:grid}.row .t b{font-size:15px;font-weight:600}.row .t small{font-size:13px;color:var(--muted)}.chev{color:var(--muted)}
+.two{display:grid;grid-template-columns:1.1fr 1fr;gap:20px;align-items:start}.two .photo{height:300px}
+.hd{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px}.hd .act .btn{flex:none}
+.ph{padding:0 14px 12px 68px}.ph summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;min-height:32px;font:500 12px 'Instrument Sans';color:var(--clay)}.ph summary::-webkit-details-marker{display:none}.inl{height:170px;border-radius:12px;margin-top:6px;background:linear-gradient(135deg,#e7b27a,#b9633b)}</style></head><body><div class="g" id="g"></div>
+<script>
+const kv=(a)=>`<div class="card kv">${a.map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join("")}</div>`;
+const actions=`<div class="act"><span class="btn line">Edit</span><span class="btn bad">Remove</span></div>`;
+const photoCard=`<div class="card"><div class="photo"><div class="bar"><span class="btn">Replace</span><span class="btn">Remove photo</span></div></div><div class="cap">Lunch with Ana</div></div>`;
+const noPhoto=`<div class="add"><div>📷 Add a photo<small>Take one or choose from your gallery</small></div></div>`;
+const phone=(t,body)=>`<div class="col"><h2>${t[0]}</h2><div class="phone">${body}</div><p>${t[1]}</p></div>`;
+const list=`<div class="phone-inner"><b style="font:500 20px 'Source Serif 4'">Activity</b><div style="font-size:13px;color:var(--muted);margin:10px 2px 6px">Thu 3 Dec</div>`+
+ [["🍔","Jollibee","Food · BDO","−₱312",1],["🚗","Grab","Transport · GCash","−₱148",0],["🛒","Groceries","Food · BDO · 4 items","−₱740",1],["💼","Salary","Income · BDO","+₱25,000",0]].map(r=>`<div class="card"><div class="row"><span class="tile">${r[0]}${r[4]?'<span class="cam">📷</span>':''}</span><span class="t"><b>${r[1]}</b><small>${r[2]}</small></span><b style="font-size:15px">${r[3]}</b><span class="chev">›</span></div></div>`).join("")+`</div>`;
+let h="";
+h+=phone(["1 · Activity: tap an entry","Each card is one tap target with a chevron; the camera dot shows which entries have a photo. Edit and Remove are on the entry page; the ⋯ menu stays too."],list);
+h+=phone(["2 · Entry page, with a photo","Back link, the amount big, then the photo card (tap for full screen; Replace and Remove sit on it), the details, and Edit / Remove at the bottom."],
+ `<span class="back">‹ Activity</span><div class="hero"><div class="amt">−₱312</div><div class="nm">Jollibee</div><div class="sub"><span class="pill">Expense</span><span class="pill">Food</span>Thu 3 Dec 2026</div></div>${photoCard}${kv([["Account","BDO"],["Category","Food"],["What","Jollibee"],["Note","Lunch with Ana"]])}${actions}`);
+h+=phone(["3 · Entry page, no photo yet","Same page; the photo card is a dashed tile you tap to add one straight from here, without opening Edit."],
+ `<span class="back">‹ Activity</span><div class="hero"><div class="amt">−₱148</div><div class="nm">Grab</div><div class="sub"><span class="pill">Expense</span><span class="pill">Transport</span>Thu 3 Dec 2026</div></div>${noPhoto}${kv([["Account","GCash"],["Category","Transport"]])}${actions}`);
+h+=phone(["4 · Grouped expense and a bill payment","A grouped expense shows its items as a card under the photo. A bill payment shows what it paid and links to the bill; its Edit stays on the bill's page, like today."],
+ `<span class="back">‹ Activity</span><div class="hero"><div class="amt">−₱740</div><div class="nm">Groceries</div><div class="sub"><span class="pill">Expense</span><span class="pill">Food</span>Thu 3 Dec 2026</div></div>${photoCard.replace("Lunch with Ana","Weekly shop")}<div class="card kv"><div><span>Rice 5kg</span><b>₱310</b></div><div><span>Eggs</span><b>₱180</b></div><div><span>Milk</span><b>₱150</b></div><div><span>Soap</span><b>₱100</b></div></div><div class="card kv"><div><span>Paid</span><b>Meralco bill ›</b></div></div>`);
+h+=`<div class="col"><h2>5 · Entry page on desktop</h2><div class="desk"><div class="side"><span>Overview</span><span>Accounts</span><span class="on">Activity</span><span>Recurring bills</span><span>Insights</span><span>Wrapped</span></div><div class="main"><span class="back">‹ Activity</span><div class="hd"><div class="hero" style="margin:0"><div class="amt">−₱312</div><div class="nm">Jollibee</div><div class="sub"><span class="pill">Expense</span><span class="pill">Food</span>Thu 3 Dec 2026</div></div><div class="act"><span class="btn line">Edit</span><span class="btn bad">Remove</span></div></div><div class="two"><div class="card"><div class="photo"><div class="bar"><span class="btn">Replace</span><span class="btn">Remove photo</span></div></div><div class="cap">Lunch with Ana</div></div>${kv([["Account","BDO"],["Category","Food"],["What","Jollibee"],["Note","Lunch with Ana"],["Added","Thu 3 Dec, 12:41"]])}</div></div></div><p>Two columns: the photo card on the left, details on the right; Edit and Remove move to the top right.</p></div>`;
+document.getElementById("g").innerHTML=h;
+</script></body></html>

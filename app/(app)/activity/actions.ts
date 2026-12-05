@@ -251,3 +251,14 @@ export async function deleteEntry(formData: FormData): Promise<{ error?: string 
   refresh();
   return {};
 }
+
+/** Adds, replaces or removes only the entry's photo (the entry page's photo card). Never touches balances. */
+export async function setEntryPhoto(formData: FormData): Promise<{ error?: string }> {
+  const userId = await getUserId();
+  const id = z.uuid().parse(formData.get("id"));
+  const [own] = await withUser(userId, (tx) => tx.select({ id: transactions.id }).from(transactions).where(and(eq(transactions.id, id), eq(transactions.userId, userId))));
+  if (!own) return { error: "That entry doesn't exist." };
+  const result = await savePhoto(userId, id, formData);
+  refresh();
+  return result;
+}

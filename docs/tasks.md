@@ -320,3 +320,14 @@ Status: todo
 - [ ] Replacing or removing a photo, and removing the entry, deletes the stored files; an upload that fails never loses the saved entry, and says so
 - [ ] Unchanged: balance math and the >= 0 checks, every figure, search, grouped expenses, the entry's other fields
 - [ ] `pnpm lint`, `pnpm test` (DB tests 3 times) and `pnpm build` pass; additive migration on dev; `docs/design.md` describes it; the nine UX-laws questions answered in the plan and again before `/validate`; looked at signed in on dev at 390px and desktop, with a real photo
+
+## T-39: An entry page with the photo card
+Status: todo
+- [ ] Tapping an entry in Activity (phone card or desktop table row) opens its own page, `/activity/[id]`: a back link to Activity, the amount big with its type and category, the date, a photo card, the details, and Edit and Remove
+- [ ] The photo card shows the photo large (4:3), tap for the full-screen view, with Replace and Remove photo on it; with no photo it is a dashed "Add a photo" tile. Adding, replacing or removing saves straight away, without opening Edit
+- [ ] Details by type: Account (and To account or name for a transfer), Category, What, Note, Paid to, the set-aside item for a transfer; a grouped expense lists its items; a bill, debt or installment payment names what it paid and links to it
+- [ ] In the Activity list the thumbnail is replaced by a small camera dot on the row's icon (phone) or a camera icon after the name (desktop), with an accessible label "Has a photo"; payment histories keep their thumbnails
+- [ ] Edit opens the existing entry form for ordinary entries; a bill, debt or installment payment has no Edit here and links to its parent page. Remove keeps its warning and lands back on Activity
+- [ ] Another user's or a missing entry id is a 404
+- [ ] Unchanged: balance math and the >= 0 checks, every figure, search, filters, paging, the photo storage and route
+- [ ] `pnpm lint`, `pnpm test` and `pnpm build` pass; `docs/design.md` describes it; the nine UX-laws questions answered in the plan and again before `/validate`; looked at signed in on dev at 390px and desktop

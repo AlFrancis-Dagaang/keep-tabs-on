@@ -1,0 +1,68 @@
+<!doctype html>
+<!-- Covers: none yet (follow-up to T-38, not a task). Throwaway mock: five ways to show a photo on the phone Activity card without crowding it (each with its desktop row), and the polished Photo field. Sample data only. Option 5 is a working expand: tap "Photo" on the first card. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prototype: photo on the card</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Source+Serif+4:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#faf9f5;--surface:#fff;--raised:#f0eee6;--line:#e3e1d8;--fg:#1f1e1c;--muted:#6e6b63;--clay:#c96442;--green:#0f7a47}
+@media (prefers-color-scheme:dark){:root{--bg:#1f1f1e;--surface:#262624;--raised:#30302e;--line:#3a3a37;--fg:#eceae3;--muted:#a3a19a;--green:#4cc38a}}
+*{box-sizing:border-box}body{margin:0;background:#cfc9bb;font-family:"Instrument Sans",system-ui,sans-serif;color:var(--fg);padding:24px}
+.grid{display:flex;gap:26px;justify-content:center;align-items:flex-start;flex-wrap:wrap}
+.col{display:flex;flex-direction:column;align-items:center;gap:8px;width:375px}.col h2{font:600 15px "Instrument Sans";margin:0;color:#222}.col p.d{font-size:12.5px;color:#444;margin:0;text-align:center;min-height:54px}
+.phone{width:375px;height:640px;background:var(--bg);border-radius:36px;border:8px solid #111;overflow:hidden;padding:14px 12px}
+.phone h3{font:500 20px "Source Serif 4",serif;margin:2px 4px 8px}.day{font-size:13px;color:var(--muted);margin:8px 4px 6px;font-weight:500}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:0 14px;margin-bottom:8px}
+.row{display:flex;gap:12px;align-items:center;min-height:64px;padding:12px 0}
+.tile{width:42px;height:42px;border-radius:12px;background:var(--raised);flex:none;position:relative;display:grid;place-items:center;font-size:18px}
+.tile.photo,.th,.strip,.big{background:linear-gradient(135deg,#e7b27a,#b9633b)}
+.tile .badge{position:absolute;right:-5px;bottom:-5px;width:20px;height:20px;border-radius:50%;background:var(--surface);border:1px solid var(--line);font-size:11px;display:grid;place-items:center}
+.tile .cam{position:absolute;right:-5px;top:-5px;width:18px;height:18px;border-radius:50%;background:var(--clay);color:#fff;font-size:10px;display:grid;place-items:center}
+.t{flex:1;min-width:0;display:grid}.t b{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.t small{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.amt{font-weight:600;font-variant-numeric:tabular-nums;font-size:15px}.amt.in{color:var(--green)}
+.act{display:flex;justify-content:flex-end;align-items:center;gap:8px;border-top:1px solid var(--line);padding:2px 0;min-height:46px}
+.act .dots{width:44px;height:44px;display:grid;place-items:center;font-size:18px;color:var(--muted)}
+.strip{height:116px;border-radius:12px;margin:0 0 12px}.th{width:36px;height:36px;border-radius:9px;flex:none}
+.chip{display:inline-flex;align-items:center;gap:5px;font:500 12px "Instrument Sans";color:var(--clay);min-height:24px}
+details summary{list-style:none;cursor:pointer}details summary::-webkit-details-marker{display:none}
+.big{height:190px;border-radius:12px;margin:0 0 12px}
+.act .lab{flex:1;display:flex;align-items:center;gap:10px;font:500 13px "Instrument Sans";color:var(--muted)}
+/* desktop strips */
+.desk{width:375px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:13px}.desk table{width:100%;border-collapse:collapse}.desk td{padding:8px 4px;border-bottom:1px solid var(--line)}.desk tr:last-child td{border:0}
+.deskl{font-size:11px;color:#444;margin:0;align-self:flex-start}
+/* field */
+.field{width:375px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:14px}
+.field label{font-size:13px;color:var(--muted)}.tilebtn{min-height:72px;border:2px dashed var(--line);border-radius:14px;display:flex;align-items:center;gap:12px;padding:0 14px;font-weight:500}
+.tilebtn small{display:block;color:var(--muted);font-weight:400;font-size:12px}.prev{position:relative;width:100%;height:150px;border-radius:14px;background:linear-gradient(135deg,#e7b27a,#b9633b)}
+.prev .x{position:absolute;top:8px;right:8px;width:44px;height:44px;border-radius:50%;background:#000a;color:#fff;display:grid;place-items:center}
+.prev .re{position:absolute;left:8px;bottom:8px;min-height:44px;padding:0 14px;border-radius:12px;background:#fffd;color:#111;display:flex;align-items:center;font-weight:500;font-size:14px}
+.meta{font-size:12px;color:var(--muted)}
+</style></head><body>
+<div class="grid" id="g"></div>
+<script>
+const photoCard=(o,{photo,tile,sub,extra,act,top})=>`<div class="card">${top||""}<div class="row">${tile}<span class="t"><b>${o.n}</b><small>${sub}</small>${extra||""}</span><span class="amt ${o.in?"in":""}">${o.a}</span></div>${o.mid||""}<div class="act">${act||""}<span class="dots">⋯</span></div></div>`;
+const rows=[{n:"Jollibee",s:"Food · BDO · Lunch with Ana",a:"−₱312",p:1},{n:"Grab",s:"Transport · GCash",a:"−₱148",p:0},{n:"Groceries",s:"Food · BDO",a:"−₱740",p:1,items:"4 items"},{n:"Salary",s:"Income · BDO",a:"+₱25,000",p:0,in:1}];
+const ico={Jollibee:"🍔",Grab:"🚗",Groceries:"🛒",Salary:"💼"};
+const baseTile=r=>`<span class="tile">${ico[r.n]}</span>`;
+const opts=[
+ {t:"1 · The photo is the tile",d:"The photo replaces the category icon, with the icon as a small badge. Same three columns as today, so nothing new on the row.",
+  card:r=>photoCard(r,{tile:r.p?`<span class="tile photo"><span class="badge">${ico[r.n]}</span></span>`:baseTile(r),sub:r.s}),
+  desk:r=>`${r.p?'<span class="th" style="display:inline-block;vertical-align:middle;margin-right:8px"></span>':''}${r.n}`},
+ {t:"2 · A photo strip under the text",d:"Entries with a photo get a wide picture across the card, like a memory card. Rows without a photo stay the same height as today.",
+  card:r=>photoCard(r,{tile:baseTile(r),sub:r.s,}).replace(/<div class="act">/,"<div class=\"act\">").replace('<div class="act">',(r.p?'<div class="strip"></div>':'')+'<div class="act">'),
+  desk:r=>`${r.n}${r.p?' <span class="th" style="display:inline-block;vertical-align:middle;margin-left:8px;width:64px;height:36px"></span>':''}`},
+ {t:"3 · Just a camera dot",d:"A small dot on the tile says there is a photo. No picture on the row at all; tap the card to see it. The least crowded.",
+  card:r=>photoCard(r,{tile:`<span class="tile">${ico[r.n]}${r.p?'<span class="cam">📷</span>':''}</span>`,sub:r.s}),
+  desk:r=>`${r.n}${r.p?' 📷':''}`},
+ {t:"4 · Thumbnail in the action row",d:"The thumbnail moves down into the empty space left of the ⋯ button. The top row goes back to icon, text, amount.",
+  card:r=>photoCard(r,{tile:baseTile(r),sub:r.s,act:r.p?'<span class="lab"><span class="th"></span>Photo</span>':''}),
+  desk:r=>`${r.n}${r.p?' <span class="th" style="display:inline-block;vertical-align:middle;margin-left:8px"></span>':''}`},
+ {t:"5 · Opens in place, like the items list",d:"A \"Photo\" chip under the text. Tap it and the picture opens inside the card, the same way a grouped expense opens its items. Try it on Jollibee.",
+  card:(r,i)=>r.p?`<details class="card"><summary><div class="row">${baseTile(r)}<span class="t"><b>${r.n}</b><small>${r.s}</small><span class="chip">📷 Photo</span></span><span class="amt">${r.a}</span></div></summary><div class="big"></div><div class="act"><span class="dots">⋯</span></div></details>`:photoCard(r,{tile:baseTile(r),sub:r.s}),
+  desk:r=>`${r.n}${r.p?' <span class="chip">📷 Photo</span>':''}`},
+];
+let html="";
+for(const o of opts){
+  html+=`<div class="col"><h2>${o.t}</h2><div class="phone"><h3>Activity</h3><div class="day">Thu 3 Dec</div>${rows.map((r,i)=>o.card(r,i)).join("")}</div><p class="d">${o.d}</p><p class="deskl">Desktop row</p><div class="desk"><table>${rows.slice(0,3).map(r=>`<tr><td>${o.desk(r)}</td><td>${r.s.split(" · ")[1]}</td><td style="text-align:right">${r.a}</td></tr>`).join("")}</table></div></div>`;
+}
+html+=`<div class="col"><h2>Photo field, polished (any option)</h2><div class="field"><label>Photo (optional)</label><div class="tilebtn"><span style="font-size:22px">📷</span><span>Take or choose a photo<small>Shrunk on your phone before it is saved</small></span></div></div><div class="field"><label>Photo (optional)</label><div class="prev"><div class="x">✕</div><div class="re">Replace</div></div><span class="meta">Saved as a small copy, about 300 KB</span></div><p class="d">Empty: a taller tile with a hint. Picked: a large preview with Replace and Remove sitting on the picture, both 44px, instead of two buttons beside a small square.</p></div>`;
+document.getElementById("g").innerHTML=html;
+</script></body></html>

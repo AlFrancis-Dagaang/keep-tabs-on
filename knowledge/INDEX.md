@@ -77,3 +77,4 @@ One line per file, newest last: `- [Title](path) — one-line hook`
 - [One read-only look at production](decisions/2026-12-05-owner-allowed-one-production-read.md) — owner-approved exception to the no-production rule, for a spending analysis; the pasted app_user password is in the transcript
 - [T-37](tasks/T-37.md) — Wrapped: a daily and monthly tabloid edition, computed on read from existing entries (no schema), November works with no backfill
 - [T-38](tasks/T-38.md) — A photo on an entry: optional, one per entry, private Vercel Blob storage, thumbnail in Activity; the memory-lane gallery proposed separately
+- [T-39](tasks/T-39.md) — An entry page at /activity/[id] with a photo card, details, Edit and Remove; the camera dot replaces the row thumbnail

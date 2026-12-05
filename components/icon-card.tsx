@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Camera, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "cn";
 
@@ -19,12 +20,19 @@ export function Tile({ children, tone }: { children: ReactNode; tone?: "income" 
 }
 
 /** A phone list row: icon tile, title and a muted line, amount at the right. The row is a link when `href` is given; `actions` sit under it. Phone only: callers hide it from 768px up. */
-export function IconCard({ icon, title, sub, amount, amountSub, href, tone, actions, thumb, children }: {
-  icon: ReactNode; title: string; sub?: ReactNode; amount?: string; amountSub?: string; href?: string; tone?: "income" | "warning"; actions?: ReactNode; thumb?: ReactNode; children?: ReactNode;
+export function IconCard({ icon, title, sub, amount, amountSub, href, tone, actions, thumb, dot, chevron, children }: {
+  icon: ReactNode; title: string; sub?: ReactNode; amount?: string; amountSub?: string; href?: string; tone?: "income" | "warning"; actions?: ReactNode; thumb?: ReactNode; dot?: boolean; chevron?: boolean; children?: ReactNode;
 }) {
   const body = (
     <>
-      {icon}
+      {dot ? (
+        <span className="relative shrink-0">
+          {icon}
+          <span role="img" aria-label="Has a photo" className="absolute -right-1.5 -top-1.5 inline-grid size-5 place-items-center rounded-full bg-primary text-primary-foreground">
+            <Camera className="size-3" />
+          </span>
+        </span>
+      ) : icon}
       <span className="grid min-w-0 flex-1">
         <span className="truncate font-semibold">{title}</span>
         {sub && <span className="truncate text-sm text-muted-foreground">{sub}</span>}
@@ -37,6 +45,7 @@ export function IconCard({ icon, title, sub, amount, amountSub, href, tone, acti
           {amountSub && <span className="text-xs text-muted-foreground">{amountSub}</span>}
         </span>
       )}
+      {chevron && <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
     </>
   );
   const row = "flex min-h-16 items-center gap-3 py-3";

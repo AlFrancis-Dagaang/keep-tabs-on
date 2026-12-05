@@ -3,14 +3,13 @@ import { alias } from "drizzle-orm/pg-core";
 import Link from "next/link";
 import { Fragment, Suspense } from "react";
 import { cn } from "cn";
-import { ArrowLeftRight, Search, X } from "lucide-react";
+import { ArrowLeftRight, Camera, Search, X } from "lucide-react";
 import { CategoryIcon } from "@/components/category-icon";
 import { HeroBlock } from "@/components/hero-block";
 import { IconCard, Tile } from "@/components/icon-card";
 import { EntryDate } from "@/components/entry-date";
 import { LoadingBar } from "@/components/loading-bar";
 import { MonthPicker } from "@/components/month-picker";
-import { PhotoThumb } from "@/components/photo-thumb";
 import { PageHeader } from "@/components/page-header";
 import { Pager } from "@/components/pager";
 import { RowActions } from "@/components/row-actions";
@@ -48,9 +47,6 @@ function Members({ items, money }: { items: Item[]; money: Money }) {
   );
 }
 
-// What a photo's full view and the Remove confirm call the entry.
-const entryLabel = (row: Row, money: Money) =>
-  `${formatDate(row.date)} · ${row.type === "transfer" ? `${row.account} → ${row.toAccount ?? row.toName}` : row.account} · ${{ income: "+", expense: "−", transfer: "" }[row.type]}${money(row.amount)}`;
 const dash = <span className="text-muted-foreground">—</span>;
 const note = { head: "Note", cell: (row: Row) => <TableCell data-label={row.note ? "Note" : undefined} className="text-muted-foreground">{row.note}</TableCell> };
 const categoryName = (row: Row) =>
@@ -61,9 +57,9 @@ const details = {
   cell: (row: Row, money: Money) => (
     <TableCell data-label="Details">
       <span className={cn("block", !row.payee && categoryName(row) === "Uncategorized" && "text-muted-foreground")}>
-        {row.payee ?? categoryName(row)}
+        <Link href={`/activity/${row.id}`} className="hover:underline">{row.payee ?? categoryName(row)}</Link>
         {row.paidTo && <span className="text-muted-foreground"> · To {row.paidTo}</span>}
-        {row.photo && <span className="ml-2 inline-block align-middle"><PhotoThumb id={row.id} version={row.photo.slice(-10)} size={36} label={entryLabel(row, money)} /></span>}
+        {row.photo && <Camera className="ml-2 inline size-4 align-text-bottom text-muted-foreground" role="img" aria-label="Has a photo" />}
       </span>
       {row.payee && <span className="block text-sm text-muted-foreground">{categoryName(row)}</span>}
       {row.items.length > 0 && <Members items={row.items} money={money} />}
@@ -230,7 +226,9 @@ async function Activity({ searchParams }: { searchParams: Search }) {
                         title={name}
                         sub={[row.category && row.payee ? row.category : null, where, row.note].filter(Boolean).join(" · ")}
                         amount={`${sign}${money(row.amount)}`}
-                        thumb={row.photo ? <PhotoThumb id={row.id} version={row.photo.slice(-10)} size={44} label={entryLabel(row, money)} /> : undefined}
+                        href={`/activity/${row.id}`}
+                        chevron
+                        dot={!!row.photo}
                         actions={
                           <RowActions
                             items={[
