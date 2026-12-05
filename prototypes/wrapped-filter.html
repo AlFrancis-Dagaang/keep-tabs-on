@@ -1,0 +1,118 @@
+<!doctype html>
+<!-- Covers: none yet (follow-up to T-37, not a task). Throwaway mock: five redesigns of the Wrapped filter bar (the Day | Month switch and previous/next arrows) on a 375px phone, loud style, with the masthead under each so placement is judged in context. Sample numbers only. Buttons switch Day / Month. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototype: wrapped filter</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Source+Serif+4:ital,wght@0,500;0,700;0,900;1,400&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#f2eedf;--ink:#14130f;--red:#c0392b}
+*{box-sizing:border-box}
+body{margin:0;background:#cfc9bb;font-family:"Instrument Sans",system-ui,sans-serif;color:var(--ink);padding:20px}
+.ctl{display:flex;gap:8px;justify-content:center;margin-bottom:6px}
+.ctl button{border:1px solid #111;background:#fff;border-radius:999px;padding:10px 18px;font:600 14px "Instrument Sans";min-height:44px;cursor:pointer}
+.ctl button.on{background:#111;color:#fff}
+.say{text-align:center;font-size:13px;color:#444;margin:0 0 16px}
+.stage{display:flex;gap:28px;justify-content:center;align-items:flex-start;flex-wrap:wrap}
+.col{display:flex;flex-direction:column;align-items:center;gap:8px;width:375px}
+.col h2{font:600 15px "Instrument Sans";margin:0;color:#222;text-align:center}
+.col p{font-size:12.5px;color:#444;margin:0;text-align:center;min-height:50px}
+.phone{position:relative;width:375px;height:640px;background:var(--paper);border-radius:36px;border:8px solid #111;overflow:hidden;font-family:"Source Serif 4",serif}
+.body{height:100%;overflow:hidden;padding:12px 16px}
+.sans{font-family:"Instrument Sans",sans-serif}
+/* shared masthead + a slice of the page */
+.mast{border-top:6px double var(--ink);border-bottom:3px solid var(--ink);padding:8px 0 6px;text-align:center;margin-bottom:6px}
+.mast h1{font:900 30px/.95 "Source Serif 4",serif;text-transform:uppercase;letter-spacing:-.02em;margin:0}
+.dl{display:flex;justify-content:space-between;font:600 11px "Instrument Sans";text-transform:uppercase;letter-spacing:.1em;border-bottom:1px solid var(--ink);padding:5px 0;margin-bottom:10px}
+.tag{display:inline-block;background:var(--red);color:#fff;font:700 11px "Instrument Sans";letter-spacing:.14em;padding:3px 8px;margin-bottom:6px}
+.hl{font:900 32px/.98 "Source Serif 4",serif;text-transform:uppercase;margin:0 0 8px}
+.deck{font:italic 400 16px/1.35 "Source Serif 4",serif;border-left:4px solid var(--ink);padding-left:10px;margin:0 0 12px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);border:2px solid var(--ink)}
+.stats div{padding:8px 4px;text-align:center;border-right:1px solid var(--ink)}.stats div:last-child{border:0}
+.stats small{display:block;font:600 10px "Instrument Sans";letter-spacing:.1em;text-transform:uppercase}
+.stats b{font:900 20px "Source Serif 4",serif}
+/* shared control bits */
+.btn{min-height:44px;min-width:44px;display:grid;place-items:center;border-radius:12px;background:var(--ink);color:var(--paper);font:600 18px "Instrument Sans"}
+.btn.dim{opacity:.35}
+.chip{min-height:44px;border:2px solid var(--ink);border-radius:12px;display:flex;align-items:center;justify-content:center;gap:8px;font:600 15px "Instrument Sans";padding:0 14px}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:2px solid var(--ink);border-radius:12px;overflow:hidden}
+.seg span{min-height:44px;display:grid;place-items:center;font:600 14px "Instrument Sans";opacity:.65}
+.seg span.on{background:var(--ink);color:var(--paper);opacity:1}
+.row{display:flex;gap:6px;align-items:center}
+.note{font:500 11px "Instrument Sans";opacity:.7}
+/* A */ .A .row{margin-top:8px}
+/* B */ .tabs{display:flex;gap:18px;justify-content:center;font:700 13px "Instrument Sans";letter-spacing:.12em;text-transform:uppercase;margin-bottom:6px}
+.tabs span{padding:12px 2px;opacity:.55;border-bottom:3px solid transparent}.tabs span.on{opacity:1;border-color:var(--ink)}
+.dlnav{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;border-bottom:1px solid var(--ink);margin-bottom:10px}
+.dlnav b{text-align:center;font:600 11px "Instrument Sans";letter-spacing:.1em;text-transform:uppercase}
+.dlnav i{font:600 22px "Instrument Sans";font-style:normal;display:grid;place-items:center;min-height:44px}
+/* C */ .bottom{position:absolute;left:0;right:0;bottom:0;background:var(--paper);border-top:2px solid var(--ink);padding:10px 12px 14px;display:grid;gap:8px}
+.bottom .row{justify-content:space-between}
+.bottom .mid{flex:1;text-align:center;font:600 15px "Instrument Sans"}
+/* D */ .strip{display:flex;gap:6px;margin:8px 0 10px}
+.strip div{flex:1;min-height:56px;border:2px solid var(--ink);border-radius:12px;display:grid;place-items:center;font:600 12px "Instrument Sans";line-height:1.1;text-align:center;padding:4px 0;position:relative}
+.strip div b{display:block;font:900 17px "Source Serif 4",serif}
+.strip div.on{background:var(--ink);color:var(--paper)}
+.strip div i{position:absolute;bottom:4px;width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.8}
+.strip div.q i{opacity:0}
+.months{display:flex;gap:6px;margin:8px 0 10px;overflow:hidden}
+.months span{flex:0 0 auto;min-height:44px;padding:0 14px;border:2px solid var(--ink);border-radius:999px;display:grid;place-items:center;font:600 13px "Instrument Sans"}
+.months span.on{background:var(--ink);color:var(--paper)}
+/* E */ .sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;color:#14130f;border-top:2px solid var(--ink);border-radius:20px 20px 0 0;padding:14px 14px 18px;display:grid;gap:8px;box-shadow:0 -8px 24px #0004}
+.sheet h3{margin:0;font:700 13px "Instrument Sans";letter-spacing:.1em;text-transform:uppercase}
+.sheet .opt{min-height:48px;border:1px solid #14130f55;border-radius:12px;display:flex;justify-content:space-between;align-items:center;padding:0 14px;font:500 15px "Instrument Sans"}
+.sheet .opt.on{border:2px solid var(--ink);font-weight:600}
+.scrim{position:absolute;inset:0;background:#0003}
+</style>
+</head>
+<body>
+<div class="ctl" id="ctl"></div>
+<p class="say">Same page under five filter bars. Tap Day / Month above to compare.</p>
+<div class="stage" id="stage"></div>
+<script>
+let kind="day";
+const t=()=>kind==="day"?{title:"Thu 3 Dec",short:"Thu 3 Dec 2026",name:"Daily",prev:"Wed 2 Dec",next:"Fri 4 Dec"}:{title:"December",short:"December 2026",name:"Monthly",prev:"Nov",next:"Jan"};
+const page=()=>`<div class="mast"><h1>The Keep Tabs ${t().name}</h1></div>
+<div class="dl"><span>${t().short}</span><span>Today so far</span><span>Free</span></div>
+<span class="tag">EXTRA · THE ${kind==="day"?"DAY":"MONTH"} IN MONEY</span>
+<h2 class="hl">${kind==="day"?"Spent ₱1,284. Food stole the show.":"December: ₱6,310 gone so far."}</h2>
+<p class="deck">${kind==="day"?"Nothing came in, ₱1,284 went out.":"Spending is on pace with November."}</p>
+<div class="stats"><div><small>In</small><b>₱0</b></div><div><small>Out</small><b>₱1,284</b></div><div><small>Entries</small><b>6</b></div></div>`;
+const seg=()=>`<div class="seg"><span class="${kind==="day"?"on":""}">Day</span><span class="${kind==="month"?"on":""}">Month</span></div>`;
+const opts=[
+ {n:"A · One compact row",d:"Day|Month squeezed to a pill, the date is a single tappable chip, arrows on both sides. Everything on one 44px row instead of two.",
+  h:()=>`<div class="row"><div class="btn">‹</div><div class="chip" style="flex:1">${t().title} <span class="note">▾</span></div><div class="btn">›</div></div><div class="row" style="margin-top:6px"><div class="seg" style="flex:1">${seg().replace(/^<div class="seg">|<\/div>$/g,"")}</div></div>`.replace('<div class="seg" style="flex:1">','<div class="seg" style="flex:1">'),
+  top:true},
+ {n:"B · Edition tabs in the masthead",d:"DAILY / MONTHLY are text tabs like a paper's sections, and the arrows sit on the dateline itself. No boxes above the paper; the controls look like part of it.",
+  h:()=>`<div class="tabs"><span class="${kind==="day"?"on":""}">Daily</span><span class="${kind==="month"?"on":""}">Monthly</span></div>`,
+  inline:true},
+ {n:"C · Thumb bar at the bottom",d:"The filter lives at the bottom of the screen, where the thumb is: arrows with the date between, Day|Month under it. The page gets the whole top.",
+  bottom:true},
+ {n:"D · Date strip",d:"Day: a strip of the last 7 days with a dot where you spent (tap to jump). Month: scrollable month chips. Pick by looking, not by stepping.",
+  strip:true},
+ {n:"E · One chip, one sheet",d:"A single 'Edition' chip shows what you are reading. Tap it for a sheet: Today, Yesterday, This month, Last month, or pick a date. One control, few choices.",
+  sheet:true},
+];
+function render(){
+ document.getElementById("ctl").innerHTML=["day","month"].map(k=>`<button class="${kind===k?"on":""}" onclick="kind='${k}';render()">${k==="day"?"Day edition":"Month edition"}</button>`).join("");
+ const x=t();
+ const days=[["Sun","29"],["Mon","30"],["Tue","1"],["Wed","2"],["Thu","3"],["Fri","4"],["Sat","5"]];
+ const bars=[1,1,1,0,1,1,0];
+ document.getElementById("stage").innerHTML=opts.map(o=>{
+  let top="",bot="",ov="",mast=page();
+  if(o.n.startsWith("A")){top=`<div class="row" style="margin-bottom:6px"><div class="btn">‹</div><div class="chip" style="flex:1">${x.title} <span class="note">▾</span></div><div class="btn ${kind==="month"?"dim":""}">›</div></div><div style="margin-bottom:10px">${seg()}</div>`;}
+  if(o.n.startsWith("B")){top=o.h();
+    mast=page().replace(/<div class="dl">[\s\S]*?<\/div>/,`<div class="dlnav"><i>‹</i><b>${x.short} · Today so far</b><i style="opacity:.35">›</i></div>`);}
+  if(o.n.startsWith("C")){bot=`<div class="bottom"><div class="row"><div class="btn">‹</div><div class="mid">${x.title}<div class="note">Today so far</div></div><div class="btn dim">›</div></div>${seg()}</div>`;}
+  if(o.n.startsWith("D")){top=kind==="day"?`<div class="strip">${days.map(([a,b],i)=>`<div class="${i===4?"on":""} ${bars[i]?"":"q"}">${a}<b>${b}</b><i></i></div>`).join("")}</div><div class="months" style="display:none"></div>`:`<div class="months"><span>Oct</span><span>Nov</span><span class="on">Dec</span><span class="dim" style="opacity:.35">Jan</span></div>`;
+    top=`<div style="margin-bottom:6px">${seg()}</div>`+top;}
+  if(o.n.startsWith("E")){top=`<div class="chip" style="justify-content:space-between;margin-bottom:10px"><span>${kind==="day"?"Day":"Month"} · ${x.title}</span><span class="note">Change ▾</span></div>`;
+    ov=`<div class="scrim"></div><div class="sheet"><h3>Choose an edition</h3><div class="opt ${kind==="day"?"on":""}">Today <span>Thu 3 Dec</span></div><div class="opt">Yesterday <span>Wed 2 Dec</span></div><div class="opt">Pick a date…</div><div class="opt ${kind==="month"?"on":""}">This month <span>December</span></div><div class="opt">Last month <span>November</span></div></div>`;}
+  return `<div class="col"><h2>${o.n}</h2><div class="phone"><div class="body">${top}${mast}</div>${bot}${ov}</div><p>${o.d}</p></div>`;
+ }).join("");
+}
+render();
+</script>
+</body>
+</html>

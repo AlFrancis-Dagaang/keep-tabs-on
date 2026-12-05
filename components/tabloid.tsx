@@ -16,7 +16,6 @@ const css = `
 }`;
 
 const label = "font-sans text-[11px] font-semibold uppercase tracking-[0.1em]";
-const arrow = "grid size-11 shrink-0 place-items-center rounded-xl bg-[var(--ink)] text-[var(--paper)]";
 
 export function Tabloid({ children }: { children: React.ReactNode }) {
   return (
@@ -27,39 +26,40 @@ export function Tabloid({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Day | Month switch and the previous/next arrows. A null link is an end of the range: the arrow stays, dimmed and not clickable. */
-export function EditionNav({ kind, dayHref, monthHref, title, status, prev, next, noun }: {
-  kind: "day" | "month"; dayHref: string; monthHref: string; title: string; status: string | null; prev: string | null; next: string | null; noun: string;
-}) {
-  const tab = (on: boolean) => cn("grid min-h-11 place-items-center font-sans text-sm font-semibold", on ? "bg-[var(--ink)] text-[var(--paper)]" : "opacity-70");
+/** Daily | Monthly as plain text tabs above the masthead, like a paper's sections. */
+export function EditionTabs({ kind, dayHref, monthHref }: { kind: "day" | "month"; dayHref: string; monthHref: string }) {
+  const tab = (on: boolean) => cn("flex min-h-11 items-center border-b-[3px] px-0.5 font-sans text-[13px] font-bold uppercase tracking-[0.12em]", on ? "border-[var(--ink)]" : "border-transparent opacity-55");
   return (
-    <div className="no-print mb-3">
-      <div className="mb-2.5 grid grid-cols-2 overflow-hidden rounded-xl border-2 border-[var(--ink)]">
-        <Link href={dayHref} aria-current={kind === "day" ? "page" : undefined} className={tab(kind === "day")}>Day</Link>
-        <Link href={monthHref} aria-current={kind === "month" ? "page" : undefined} className={tab(kind === "month")}>Month</Link>
-      </div>
-      <div className="flex items-center gap-1">
-        {prev ? <Link href={prev} aria-label={`Previous ${noun}`} className={arrow}><ChevronLeft className="size-5" /></Link> : <span aria-hidden className={cn(arrow, "opacity-40")}><ChevronLeft className="size-5" /></span>}
-        <p className="flex-1 text-center font-sans text-[15px] font-semibold">
-          {title}
-          <small className="block text-xs font-normal opacity-70">{status ?? "Closed edition"}</small>
-        </p>
-        {next ? <Link href={next} aria-label={`Next ${noun}`} className={arrow}><ChevronRight className="size-5" /></Link> : <span aria-hidden className={cn(arrow, "opacity-40")}><ChevronRight className="size-5" /></span>}
-      </div>
+    <div className="no-print mb-1.5 flex justify-center gap-[18px]">
+      <Link href={dayHref} aria-current={kind === "day" ? "page" : undefined} className={tab(kind === "day")}>Daily</Link>
+      <Link href={monthHref} aria-current={kind === "month" ? "page" : undefined} className={tab(kind === "month")}>Monthly</Link>
     </div>
   );
 }
 
-export function Masthead({ name, dateline, status }: { name: string; dateline: string; status: string | null }) {
+/** The masthead and its dateline, with the previous/next arrows on it. A null link is an end of the range: the arrow stays, dimmed and not clickable. */
+export function Masthead({ name, dateline, status, prev, next, noun }: { name: string; dateline: string; status: string | null; prev: string | null; next: string | null; noun: string }) {
+  const arrow = (href: string | null, dir: "Previous" | "Next") => {
+    const Icon = dir === "Previous" ? ChevronLeft : ChevronRight;
+    const cls = "grid min-h-11 place-items-center print:invisible";
+    return href
+      ? <Link href={href} aria-label={`${dir} ${noun}`} className={cls}><Icon className="size-6" /></Link>
+      : <span aria-hidden className={cn(cls, "opacity-35")}><Icon className="size-6" /></span>;
+  };
   return (
     <>
       <div className="mb-1.5 border-y-[3px] border-t-[6px] border-[var(--ink)] py-2 text-center [border-top-style:double]">
         <h2 className="text-[clamp(30px,8vw,64px)] font-black uppercase leading-[0.95] tracking-tight">The Keep Tabs {name}</h2>
       </div>
-      <div className={cn(label, "mb-3 flex justify-between gap-2 border-b border-[var(--ink)] py-1.5")}>
-        <span>{dateline}</span>
-        {status && <span className="border border-[var(--ink)] px-1.5">{status}</span>}
-        <span>Price: free</span>
+      <div className="mb-3 grid grid-cols-[2.75rem_1fr_2.75rem] items-center border-b border-[var(--ink)]">
+        {arrow(prev, "Previous")}
+        <p className={cn(label, "text-center")}>
+          {dateline}
+          <small className="mt-0.5 block text-[10px] font-normal normal-case tracking-normal">
+            {status ? <span className="inline-block border border-[var(--ink)] px-1.5 font-semibold uppercase tracking-[0.1em]">{status}</span> : <span className="opacity-70">Closed edition</span>}
+          </small>
+        </p>
+        {arrow(next, "Next")}
       </div>
     </>
   );

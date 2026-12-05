@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { LoadingBar } from "@/components/loading-bar";
 import { PageHeader } from "@/components/page-header";
-import { Box, DayBars, EditionNav, Foot, Grid, Headline, Masthead, NothingPrinted, Pull, Row, Stats, Tabloid } from "@/components/tabloid";
+import { Box, DayBars, EditionTabs, Foot, Grid, Headline, Masthead, NothingPrinted, Pull, Row, Stats, Tabloid } from "@/components/tabloid";
 import { budgetMonths, categories, transactions } from "@/db/schema";
 import { getUserId } from "@/lib/auth/server";
 import { withUser } from "@/lib/db";
@@ -73,12 +73,12 @@ async function Wrapped({ searchParams }: { searchParams: Search }) {
     const budget = budgetCopy(wrap.budget, money);
     return (
       <Tabloid>
-        <EditionNav
-          kind="month" {...links} title={title} status={status} noun="month"
+        <EditionTabs kind="month" {...links} />
+        <Masthead
+          name="Monthly" dateline={title} status={status} noun="month"
           prev={first && month > first ? `/wrapped?month=${before.slice(0, 7)}` : null}
           next={month < thisMonth ? `/wrapped?month=${addDays(monthRange(month).to, 1).slice(0, 7)}` : null}
         />
-        <Masthead name="Monthly" dateline={title} status={status} />
         {!first || month < first ? <NothingPrinted /> : (
           <>
             <Headline tag="Special edition · the month in money" headline={copy.headline} deck={copy.deck} />
@@ -118,12 +118,12 @@ async function Wrapped({ searchParams }: { searchParams: Search }) {
   const title = fullDate.format(new Date(day));
   return (
     <Tabloid>
-      <EditionNav
-        kind="day" {...links} title={title} status={status} noun="day"
+      <EditionTabs kind="day" {...links} />
+      <Masthead
+        name="Daily" dateline={title} status={status} noun="day"
         prev={earliest && day > earliest ? `/wrapped?day=${addDays(day, -1)}` : null}
         next={day < today ? `/wrapped?day=${addDays(day, 1)}` : null}
       />
-      <Masthead name="Daily" dateline={title} status={status} />
       {!earliest || day < earliest ? <NothingPrinted /> : (
         <>
           <Headline tag="Extra · the day in money" headline={copy.headline} deck={copy.deck} />
