@@ -5,6 +5,7 @@ import { useRef, useState, useTransition } from "react";
 import { cn } from "cn";
 import { setEntryPhoto } from "@/app/(app)/activity/actions";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PhotoViewer } from "@/components/photo-viewer";
 import { fitWithin } from "@/lib/photo-size";
 
@@ -24,6 +25,7 @@ async function shrink(bitmap: ImageBitmap, longSide: number, quality: number) {
 export function PhotoCard({ id, photo, label }: { id: string; photo: string | null; label: string }) {
   const pick = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
 
@@ -62,9 +64,21 @@ export function PhotoCard({ id, photo, label }: { id: string; photo: string | nu
             </button>
             <div className="absolute right-2.5 bottom-2.5 left-2.5 flex gap-2">
               <Button type="button" variant="secondary" disabled={pending} className="h-11 flex-1" onClick={() => pick.current?.click()}>Replace</Button>
-              <Button type="button" variant="secondary" disabled={pending} className="h-11 flex-1" onClick={() => { const formData = new FormData(); formData.set("removePhoto", "1"); save(formData); }}>Remove photo</Button>
+              <Button type="button" variant="secondary" disabled={pending} className="h-11 flex-1" onClick={() => setConfirming(true)}>Remove photo</Button>
             </div>
             <PhotoViewer open={open} onOpenChange={setOpen} src={src} label={label} />
+            <Dialog open={confirming} onOpenChange={setConfirming}>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Remove this photo?</DialogTitle>
+                  <DialogDescription>{label}. The photo is deleted; the entry stays. This can&apos;t be undone.</DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                  <DialogClose asChild><Button variant="secondary">Cancel</Button></DialogClose>
+                  <Button variant="destructive" onClick={() => { const formData = new FormData(); formData.set("removePhoto", "1"); save(formData); setConfirming(false); }}>Remove photo</Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
           </>
         ) : (
           <button type="button" disabled={pending} onClick={() => pick.current?.click()} className="flex min-h-24 w-full flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed bg-surface p-4 text-center font-medium hover:bg-accent">
