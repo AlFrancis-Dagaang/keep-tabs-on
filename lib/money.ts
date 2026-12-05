@@ -168,6 +168,16 @@ export function monthTotals(month: string, entries: Pick<Transaction, "type" | "
   return { income: total("income"), expenses: total("expense") };
 }
 
+/** Sum and count per type for today, the month of `today` and all entries: the Activity totals grid. */
+export function periodTotals(entries: Pick<Transaction, "type" | "amount" | "date">[], today: string) {
+  const sums = (inPeriod: (date: string) => boolean) =>
+    Object.fromEntries((["expense", "income", "transfer"] as const).map((type) => {
+      const own = entries.filter((e) => e.type === type && inPeriod(e.date));
+      return [type, { sum: own.reduce((total, e) => total + e.amount, 0), count: own.length }];
+    })) as Record<Transaction["type"], { sum: number; count: number }>;
+  return { today: sums((date) => date === today), month: sums((date) => date.slice(0, 7) === today.slice(0, 7)), all: sums(() => true) };
+}
+
 export type InsightEntry = Pick<Transaction, "type" | "amount" | "date" | "categoryId" | "billId" | "debtId" | "installmentId">;
 
 /** A month's expenses by category, biggest first. Payments carry no category, so they group as Bills, Debts or Installments; anything else uncategorized is Uncategorized. */

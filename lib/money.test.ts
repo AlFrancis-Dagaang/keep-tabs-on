@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type InsightEntry, accountHistory, balanceOf, balancesAfterEdit, billsDueSoon, billStatus, type BudgetExpense, budgetFor, budgetHistory, currencySymbol, debtLeft, type Entry, formatDate, formatMoney, formatTime, installmentDueAfterRemove, isLinked, likePattern, manilaMonth, maxPaymentAmount, monthChange, monthlyTrend, monthRange, monthTotals, netWorth, nextDueDate, parseMoney, parseRange, previousDueDate, previousMonth, progressBlocks, setAsideOf, spendingByCategory, startingForBalance, toInput } from "./money";
+import { type InsightEntry, accountHistory, balanceOf, balancesAfterEdit, billsDueSoon, billStatus, type BudgetExpense, budgetFor, budgetHistory, currencySymbol, debtLeft, type Entry, formatDate, formatMoney, formatTime, installmentDueAfterRemove, isLinked, likePattern, manilaMonth, maxPaymentAmount, monthChange, monthlyTrend, monthRange, monthTotals, netWorth, nextDueDate, parseMoney, parseRange, periodTotals, previousDueDate, previousMonth, progressBlocks, setAsideOf, spendingByCategory, startingForBalance, toInput } from "./money";
 
 describe("parseMoney", () => {
   it("reads pesos into integer centavos", () => {
@@ -236,6 +236,26 @@ describe("monthTotals", () => {
 
   it("leaves out a transfer to someone outside the accounts like any other transfer", () => {
     expect(monthTotals("2026-11-01", [{ type: "transfer", amount: 30000, date: "2026-11-15" }])).toEqual({ income: 0, expenses: 0 });
+  });
+});
+
+describe("periodTotals", () => {
+  it("sums and counts each type for today, this month and all time", () => {
+    const totals = periodTotals([
+      { type: "expense", amount: 100, date: "2026-12-05" },
+      { type: "expense", amount: 200, date: "2026-12-01" }, // earlier this month
+      { type: "expense", amount: 400, date: "2026-11-30" }, // last month
+      { type: "income", amount: 1000, date: "2026-12-05" },
+      { type: "transfer", amount: 50, date: "2026-12-02" },
+    ], "2026-12-05");
+    expect(totals.today).toEqual({ expense: { sum: 100, count: 1 }, income: { sum: 1000, count: 1 }, transfer: { sum: 0, count: 0 } });
+    expect(totals.month.expense).toEqual({ sum: 300, count: 2 });
+    expect(totals.month.transfer).toEqual({ sum: 50, count: 1 });
+    expect(totals.all.expense).toEqual({ sum: 700, count: 3 });
+  });
+
+  it("is all zeros with no entries", () => {
+    expect(periodTotals([], "2026-12-05").all.income).toEqual({ sum: 0, count: 0 });
   });
 });
 
