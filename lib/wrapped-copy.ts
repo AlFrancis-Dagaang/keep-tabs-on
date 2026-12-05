@@ -17,7 +17,7 @@ export function dayCopy(wrap: DayWrap, money: Money): Copy {
   }
   const headline = `Spent ${money(spent)}.${categories[0] ? ` ${categories[0].name} stole the show.` : ""}`;
   const flow = income === 0 ? `Nothing came in, ${money(spent)} went out.` : `${money(income)} came in, ${money(spent)} went out.`;
-  const biggest = top ? ` The biggest was ${top.name}, ${money(top.amount)}, ${Math.round((top.amount / spent) * 100)}% of the day.` : "";
+  const biggest = top ? ` The biggest single expense was ${top.name}, ${money(top.amount)}, ${Math.round((top.amount / spent) * 100)}% of the day.` : "";
   return { headline, deck: flow + biggest, quote };
 }
 

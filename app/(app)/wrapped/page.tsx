@@ -129,7 +129,7 @@ async function Wrapped({ searchParams }: { searchParams: Search }) {
           <Headline tag="Extra · the day in money" headline={copy.headline} deck={copy.deck} />
           <Stats items={[["In", money(wrap.income)], ["Out", money(wrap.spent)], ["Entries", String(wrap.entries)]]} />
           <Grid>
-            {wrap.top && <Box title="Biggest spend"><Row name={wrap.top.name} value={money(wrap.top.amount)} /></Box>}
+            {wrap.top && <Box title="Biggest single expense"><Row name={wrap.top.name} value={money(wrap.top.amount)} /></Box>}
             {wrap.categories.length > 0 && <Box title="Where it went">{wrap.categories.map((row) => <Row key={row.name} name={row.name} value={money(row.amount)} />)}</Box>}
             {wrap.payments.length > 0 && (
               <Box title="Bills, debts and installments paid" wide>

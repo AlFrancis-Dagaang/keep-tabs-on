@@ -13,7 +13,7 @@ describe("dayCopy", () => {
   it("writes the headline, deck and a category quote", () => {
     expect(dayCopy(day, money)).toEqual({
       headline: "Spent ₱1,284. Food stole the show.",
-      deck: "Nothing came in, ₱1,284 went out. The biggest was Groceries, ₱740, 58% of the day.",
+      deck: "Nothing came in, ₱1,284 went out. The biggest single expense was Groceries, ₱740, 58% of the day.",
       quote: "Food led the day.",
     });
   });
