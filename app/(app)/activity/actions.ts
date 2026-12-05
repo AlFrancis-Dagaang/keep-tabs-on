@@ -8,6 +8,7 @@ import { getUserId } from "@/lib/auth/server";
 import { loadBalances } from "@/lib/balances";
 import { withUser } from "@/lib/db";
 import { balancesAfterEdit, formatDate, installmentDueAfterRemove, isLinked, maxPaymentAmount, parseItems, parseMoney, previousDueDate } from "@/lib/money";
+import { deletePhoto, savePhoto } from "@/lib/photo";
 import { getMoney } from "@/lib/settings";
 
 const fields = ["type", "accountId", "toAccountId", "toName", "categoryId", "amount", "date", "payee", "note", "setAside", "paidTo"] as const;
@@ -18,6 +19,7 @@ export type FormState = {
   errors?: Partial<Record<Field, string>>;
   values?: Record<Field, string>; // refills the form after React resets it
   saved?: Saved; // what a new entry did, for the finished screen
+  notice?: string; // the entry saved but something around it did not (the photo)
 };
 
 /** Strings already formatted: the finished screen only shows them. `date` stays YYYY-MM-DD for the "View in Activity" link. */
@@ -136,8 +138,9 @@ export async function saveEntry(_: FormState, formData: FormData): Promise<FormS
     if (split) await tx.insert(transactionItems).values(split.items.map((item, position) => ({ userId, transactionId: entryId!, ...item, position })));
   });
   if (errors) return { values, errors };
+  const photo = await savePhoto(userId, id ?? entryId!, formData);
   refresh();
-  return { ok: true, saved };
+  return { ok: true, saved, notice: photo.error };
 }
 
 const paymentInput = z.object({
@@ -194,8 +197,9 @@ export async function editPayment(_: FormState, formData: FormData): Promise<For
     await tx.update(transactions).set({ accountId: payment.accountId, amount: payment.amount, date: payment.date, paidTo: payment.paidTo, note: payment.note }).where(eq(transactions.id, id));
   });
   if (errors) return { values, errors };
+  const photo = await savePhoto(userId, id, formData);
   refresh();
-  return { ok: true };
+  return { ok: true, notice: photo.error };
 }
 
 /** Refuses when the money it brought in is already spent: the account would drop below zero. A bill payment that closed a cycle reopens it, and an installment payment steps its due date back. */
@@ -203,11 +207,13 @@ export async function deleteEntry(formData: FormData): Promise<{ error?: string 
   const userId = await getUserId();
   const money = await getMoney();
   const id = z.uuid().parse(formData.get("id"));
+  let photo: string | null = null;
   const error = await withUser(userId, async (tx) => {
     const own = and(eq(transactions.id, id), eq(transactions.userId, userId));
     const { accounts, balance } = await loadBalances(tx, userId, { lock: true });
     const [entry] = await tx.select().from(transactions).where(own);
     if (!entry) return;
+    photo = entry.photo;
     const credited = entry.type === "income" ? entry.accountId : entry.type === "transfer" ? entry.toAccountId : null;
     if (credited && balance(credited)! < entry.amount) {
       const account = accounts.find((row) => row.id === credited)!;
@@ -241,6 +247,7 @@ export async function deleteEntry(formData: FormData): Promise<{ error?: string 
     await tx.delete(transactions).where(own);
   });
   if (error) return { error };
+  await deletePhoto(photo);
   refresh();
   return {};
 }

@@ -19,8 +19,8 @@ export function Tile({ children, tone }: { children: ReactNode; tone?: "income" 
 }
 
 /** A phone list row: icon tile, title and a muted line, amount at the right. The row is a link when `href` is given; `actions` sit under it. Phone only: callers hide it from 768px up. */
-export function IconCard({ icon, title, sub, amount, amountSub, href, tone, actions, children }: {
-  icon: ReactNode; title: string; sub?: ReactNode; amount?: string; amountSub?: string; href?: string; tone?: "income" | "warning"; actions?: ReactNode; children?: ReactNode;
+export function IconCard({ icon, title, sub, amount, amountSub, href, tone, actions, thumb, children }: {
+  icon: ReactNode; title: string; sub?: ReactNode; amount?: string; amountSub?: string; href?: string; tone?: "income" | "warning"; actions?: ReactNode; thumb?: ReactNode; children?: ReactNode;
 }) {
   const body = (
     <>
@@ -30,6 +30,7 @@ export function IconCard({ icon, title, sub, amount, amountSub, href, tone, acti
         {sub && <span className="truncate text-sm text-muted-foreground">{sub}</span>}
         {children}
       </span>
+      {thumb}
       {amount && (
         <span className="grid shrink-0 text-right tabular-nums">
           <span className={cn("font-semibold", tone === "income" && "text-[#0F7A47] dark:text-[#4CC38A]")}>{amount}</span>

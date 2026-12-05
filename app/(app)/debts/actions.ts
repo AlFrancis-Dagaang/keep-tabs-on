@@ -8,6 +8,7 @@ import { debts, transactions } from "@/db/schema";
 import { getUserId } from "@/lib/auth/server";
 import { loadBalances } from "@/lib/balances";
 import { type Tx, withUser } from "@/lib/db";
+import { savePhoto } from "@/lib/photo";
 import { formatDate, parseMoney, progressBlocks } from "@/lib/money";
 import { getMoney } from "@/lib/settings";
 
@@ -106,6 +107,7 @@ export async function payDebt(_: FormState, formData: FormData): Promise<FormSta
   if (!parsed.success) return { values, errors: fieldErrors(parsed.error) };
 
   const payment = parsed.data;
+  let paymentId: string;
   const result = await withUser(userId, async (tx): Promise<FormState> => {
     const { accounts, balance } = await loadBalances(tx, userId, { lock: true });
     const [debt] = await tx.select().from(debts).where(and(eq(debts.id, payment.debtId), eq(debts.userId, userId))).for("update");
@@ -118,9 +120,9 @@ export async function payDebt(_: FormState, formData: FormData): Promise<FormSta
     if (payment.amount > left) return { errors: { amount: `Only ${money(left)} left to ${receiving ? "receive" : "pay"}.` } };
     if (!receiving && balance(from.id)! < payment.amount) return { errors: { amount: `Only ${money(balance(from.id)!)} in ${from.name}.` } };
 
-    await tx.insert(transactions).values({
+    [{ id: paymentId }] = await tx.insert(transactions).values({
       userId, type: receiving ? "income" : "expense", amount: payment.amount, date: payment.date, accountId: from.id, debtId: debt.id, payee: debt.name, paidTo: payment.paidTo, note: payment.note,
-    });
+    }).returning({ id: transactions.id });
     const completed = payment.amount === left;
     const paidNow = debt.total - left + payment.amount;
     const verb = receiving ? "received" : "paid";
@@ -139,6 +141,9 @@ export async function payDebt(_: FormState, formData: FormData): Promise<FormSta
     return { ok: true, completed, saved };
   });
   if (!result.ok) return { values, ...result };
+  // The payment is saved; a failed photo must not undo it, so its error rides on the finished screen.
+  const { error } = await savePhoto(userId, paymentId!, formData);
+  if (error) result.saved!.figures.at(-1)!.sub = error;
   refresh();
   return result;
 }

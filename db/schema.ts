@@ -194,6 +194,7 @@ export const transactions = pgTable(
     setAsideInstallmentId: uuid("set_aside_installment_id").references(() => installments.id, { onDelete: "set null" }),
     paidTo: text("paid_to"), // bill, debt and installment payments: who was paid, free text
     rolledCycleStart: timestamp("rolled_cycle_start", { withTimezone: true }), // the bill payment that closed a cycle: the cycle_start it replaced, so a remove can reopen it
+    photo: text(), // pathname of the full photo in the private Blob store; the thumbnail is the same path with "-thumb" before the extension
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

@@ -48,7 +48,7 @@ async function InstallmentDetail({ params, searchParams }: { params: Promise<{ i
     first: (await tx.select({ date: min(transactions.date) }).from(transactions).where(eq(transactions.installmentId, id.data)))[0]?.date,
     total: (await tx.select({ n: count() }).from(transactions).where(eq(transactions.installmentId, id.data)))[0].n,
     payments: await tx
-      .select({ id: transactions.id, date: transactions.date, amount: transactions.amount, note: transactions.note, paidTo: transactions.paidTo, account: accounts.name, accountId: transactions.accountId })
+      .select({ id: transactions.id, date: transactions.date, amount: transactions.amount, note: transactions.note, photo: transactions.photo, paidTo: transactions.paidTo, account: accounts.name, accountId: transactions.accountId })
       .from(transactions)
       .innerJoin(accounts, eq(transactions.accountId, accounts.id))
       .where(and(eq(transactions.installmentId, id.data), from ? gte(transactions.date, from) : undefined, to ? lte(transactions.date, to) : undefined))

@@ -10,6 +10,7 @@ import { IconCard, Tile } from "@/components/icon-card";
 import { EntryDate } from "@/components/entry-date";
 import { LoadingBar } from "@/components/loading-bar";
 import { MonthPicker } from "@/components/month-picker";
+import { PhotoThumb } from "@/components/photo-thumb";
 import { PageHeader } from "@/components/page-header";
 import { Pager } from "@/components/pager";
 import { RowActions } from "@/components/row-actions";
@@ -33,7 +34,7 @@ const toAccounts = alias(accounts, "to_accounts");
 type Search = Promise<{ type?: string; from?: string; to?: string; all?: string; q?: string; page?: string }>;
 type Item = { name: string; amount: number };
 type Money = (centavos: number) => string;
-type Row = Pick<Transaction, "type" | "payee" | "paidTo" | "note" | "toName" | "billId" | "debtId" | "goalId" | "installmentId" | "setAsideBillId" | "setAsideDebtId" | "setAsideGoalId" | "setAsideInstallmentId"> & { items: Item[]; setAsideName?: string | null; account: string; toAccount: string | null; category: string | null; categoryIcon: string | null };
+type Row = Pick<Transaction, "type" | "payee" | "paidTo" | "note" | "toName" | "billId" | "debtId" | "goalId" | "installmentId" | "setAsideBillId" | "setAsideDebtId" | "setAsideGoalId" | "setAsideInstallmentId"> & { id: string; date: string; amount: number; photo: string | null; items: Item[]; setAsideName?: string | null; account: string; toAccount: string | null; category: string | null; categoryIcon: string | null };
 
 // The parts of a grouped expense, opened by a click on "N items".
 function Members({ items, money }: { items: Item[]; money: Money }) {
@@ -47,6 +48,9 @@ function Members({ items, money }: { items: Item[]; money: Money }) {
   );
 }
 
+// What a photo's full view and the Remove confirm call the entry.
+const entryLabel = (row: Row, money: Money) =>
+  `${formatDate(row.date)} · ${row.type === "transfer" ? `${row.account} → ${row.toAccount ?? row.toName}` : row.account} · ${{ income: "+", expense: "−", transfer: "" }[row.type]}${money(row.amount)}`;
 const dash = <span className="text-muted-foreground">—</span>;
 const note = { head: "Note", cell: (row: Row) => <TableCell data-label={row.note ? "Note" : undefined} className="text-muted-foreground">{row.note}</TableCell> };
 const categoryName = (row: Row) =>
@@ -59,6 +63,7 @@ const details = {
       <span className={cn("block", !row.payee && categoryName(row) === "Uncategorized" && "text-muted-foreground")}>
         {row.payee ?? categoryName(row)}
         {row.paidTo && <span className="text-muted-foreground"> · To {row.paidTo}</span>}
+        {row.photo && <span className="ml-2 inline-block align-middle"><PhotoThumb id={row.id} version={row.photo.slice(-10)} size={36} label={entryLabel(row, money)} /></span>}
       </span>
       {row.payee && <span className="block text-sm text-muted-foreground">{categoryName(row)}</span>}
       {row.items.length > 0 && <Members items={row.items} money={money} />}
@@ -106,7 +111,7 @@ async function Activity({ searchParams }: { searchParams: Search }) {
     const rows = await tx
       .select({
         id: transactions.id, type: transactions.type, accountId: transactions.accountId, toAccountId: transactions.toAccountId, categoryId: transactions.categoryId, amount: transactions.amount, date: transactions.date, createdAt: transactions.createdAt, payee: transactions.payee,
-        note: transactions.note, toName: transactions.toName, paidTo: transactions.paidTo,
+        note: transactions.note, photo: transactions.photo, toName: transactions.toName, paidTo: transactions.paidTo,
         account: accounts.name, toAccount: toAccounts.name, category: categories.name, categoryIcon: categories.icon, billId: transactions.billId, debtId: transactions.debtId, goalId: transactions.goalId, installmentId: transactions.installmentId,
         setAsideBillId: transactions.setAsideBillId, setAsideDebtId: transactions.setAsideDebtId, setAsideGoalId: transactions.setAsideGoalId, setAsideInstallmentId: transactions.setAsideInstallmentId,
       })
@@ -225,6 +230,7 @@ async function Activity({ searchParams }: { searchParams: Search }) {
                         title={name}
                         sub={[row.category && row.payee ? row.category : null, where, row.note].filter(Boolean).join(" · ")}
                         amount={`${sign}${money(row.amount)}`}
+                        thumb={row.photo ? <PhotoThumb id={row.id} version={row.photo.slice(-10)} size={44} label={entryLabel(row, money)} /> : undefined}
                         actions={
                           <RowActions
                             items={[

@@ -36,7 +36,7 @@ async function DebtDetail({ params }: { params: Promise<{ id: string }> }) {
     debt: (await tx.select({ ...getTableColumns(debts), setAside: debtSetAside }).from(debts).where(and(eq(debts.id, id.data), eq(debts.userId, userId))))[0],
     balances: await loadBalances(tx, userId),
     payments: await tx
-      .select({ id: transactions.id, date: transactions.date, amount: transactions.amount, note: transactions.note, paidTo: transactions.paidTo, account: accounts.name, accountId: transactions.accountId })
+      .select({ id: transactions.id, date: transactions.date, amount: transactions.amount, note: transactions.note, photo: transactions.photo, paidTo: transactions.paidTo, account: accounts.name, accountId: transactions.accountId })
       .from(transactions)
       .innerJoin(accounts, eq(transactions.accountId, accounts.id))
       .where(eq(transactions.debtId, id.data))

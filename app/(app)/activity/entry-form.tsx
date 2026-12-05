@@ -10,6 +10,7 @@ import { useMoney } from "@/components/currency-provider";
 import { ArrowRight, ChevronLeft, Pencil, Plus, Trash2, Wallet } from "lucide-react";
 import { FinishedScreen } from "@/components/finished-screen";
 import { heroBlend } from "@/components/hero-block";
+import { PhotoField } from "@/components/photo-field";
 import { Tile } from "@/components/icon-card";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -28,7 +29,7 @@ type Options = {
   setAsideItems: { value: string; name: string; group: string }[]; // what a transfer can be set aside for: value is "kind:id"
 };
 
-type EditableEntry = Pick<Transaction, "id" | "type" | "amount" | "date" | "accountId" | "toAccountId" | "toName" | "categoryId" | "payee" | "note" | "setAsideBillId" | "setAsideDebtId" | "setAsideGoalId" | "setAsideInstallmentId"> & { items?: { name: string; amount: number }[] };
+type EditableEntry = Pick<Transaction, "id" | "type" | "amount" | "date" | "accountId" | "toAccountId" | "toName" | "categoryId" | "payee" | "note" | "setAsideBillId" | "setAsideDebtId" | "setAsideGoalId" | "setAsideInstallmentId"> & { photo?: string | null; items?: { name: string; amount: number }[] };
 
 // Below 768px the dialog is a full-screen sheet with big touch targets (PhoneFields); from 768px up it is the dialog with selects (Fields).
 const phoneSheet = "inset-0 top-0 left-0 flex h-dvh max-h-none w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 p-0 sm:max-w-none";
@@ -36,7 +37,7 @@ const phoneSheet = "inset-0 top-0 left-0 flex h-dvh max-h-none w-full max-w-none
 /** "Add entry" with no entry; "Edit" with one. `floating` swaps the button for the round + that hovers over every phone page. */
 export function EntryForm({ entry, floating, ...options }: Options & { entry?: EditableEntry; floating?: boolean }) {
   const [open, setOpen] = useState(false);
-  const [done, setDone] = useState<Saved>(); // a new entry's finished screen replaces the form until the owner acts
+  const [done, setDone] = useState<(Saved & { notice?: string }) | undefined>(); // a new entry's finished screen replaces the form until the owner acts
   const [round, setRound] = useState(0); // "Add another" remounts the form clean
   const close = (next: boolean) => {
     setOpen(next);
@@ -77,6 +78,7 @@ export function EntryForm({ entry, floating, ...options }: Options & { entry?: E
             chip={done.chip}
             figures={[...done.balances.map((balance) => ({ label: `${balance.name} now`, value: balance.now })), ...(done.category ? [{ label: "Category", value: done.category }] : [])]}
             blocks={12}
+            notice={done.notice}
             onDone={() => close(false)}
             onView={() => view(`/activity?from=${done.date}&to=${done.date}`)}
             onAnother={() => {
@@ -96,7 +98,7 @@ export function EntryForm({ entry, floating, ...options }: Options & { entry?: E
             <DialogTitle className="font-serif text-lg font-medium">{title}</DialogTitle>
           </DialogHeader>
           <DialogDescription className="sr-only">{description}</DialogDescription>
-          <PhoneFields key={round} {...options} entry={entry} onSaved={(saved) => (saved ? setDone(saved) : close(false))} />
+          <PhoneFields key={round} {...options} entry={entry} onSaved={(saved, notice) => (saved ? setDone({ ...saved, notice }) : close(false))} />
         </DialogContent>
       ) : (
         <DialogContent>
@@ -104,7 +106,7 @@ export function EntryForm({ entry, floating, ...options }: Options & { entry?: E
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription>{description}</DialogDescription>
           </DialogHeader>
-          <Fields key={round} {...options} entry={entry} onSaved={(saved) => (saved ? setDone(saved) : close(false))} />
+          <Fields key={round} {...options} entry={entry} onSaved={(saved, notice) => (saved ? setDone({ ...saved, notice }) : close(false))} />
         </DialogContent>
       )}
     </Dialog>
@@ -112,7 +114,7 @@ export function EntryForm({ entry, floating, ...options }: Options & { entry?: E
 }
 
 // Lives inside DialogContent, which unmounts on close, so each open starts with a clean form.
-function Fields({ accounts, categories, today, setAsideItems, entry, onSaved }: Options & { entry?: EditableEntry; onSaved: (saved?: Saved) => void }) {
+function Fields({ accounts, categories, today, setAsideItems, entry, onSaved }: Options & { entry?: EditableEntry; onSaved: (saved?: Saved, notice?: string) => void }) {
   const { symbol } = useMoney();
   const [saved, action, pending] = useActionState(saveEntry, {});
   // Until a save fails, the form shows the entry being edited; after one, what was typed.
@@ -139,7 +141,8 @@ function Fields({ accounts, categories, today, setAsideItems, entry, onSaved }: 
         localStorage.setItem(LAST_ACCOUNT, saved.saved.accountId);
       } catch {}
     }
-    onSaved(saved.saved);
+    if (saved.notice && !saved.saved) return; // an edit stays open so the notice can be read
+    onSaved(saved.saved, saved.notice);
   }, [saved, onSaved]);
 
   const split = type === "expense" ? items : null;
@@ -204,6 +207,8 @@ function Fields({ accounts, categories, today, setAsideItems, entry, onSaved }: 
       <Field label="Note (optional)" name="note" state={state}>
         <Input id="note" name="note" defaultValue={state.values?.note} {...invalid(state, "note")} />
       </Field>
+      <PhotoField current={entry?.photo ? { id: entry.id, version: entry.photo.slice(-10) } : null} />
+      {saved.notice && <p role="status" className="text-sm text-muted-foreground">{saved.notice}</p>}
       <DialogFooter>
         <Button type="submit" disabled={pending}>{pending ? "Saving…" : entry ? "Save changes" : "Add entry"}</Button>
       </DialogFooter>
@@ -278,7 +283,7 @@ function lastAccount(accounts: Options["accounts"]) {
 
 // The phone form: same fields and the same saveEntry as Fields, but the choices are big buttons that open bottom sheets.
 // Lives inside DialogContent, which unmounts on close, so each open starts with a clean form.
-function PhoneFields({ accounts, categories, today, setAsideItems, entry, onSaved }: Options & { entry?: EditableEntry; onSaved: (saved?: Saved) => void }) {
+function PhoneFields({ accounts, categories, today, setAsideItems, entry, onSaved }: Options & { entry?: EditableEntry; onSaved: (saved?: Saved, notice?: string) => void }) {
   const { symbol, money } = useMoney();
   const [saved, action, pending] = useActionState(saveEntry, {});
   const state: FormState = { ...saved, values: saved.values ?? (entry && {
@@ -307,7 +312,8 @@ function PhoneFields({ accounts, categories, today, setAsideItems, entry, onSave
         localStorage.setItem(LAST_ACCOUNT, accountId);
       } catch {}
     }
-    onSaved(saved.saved);
+    if (saved.notice && !saved.saved) return; // an edit stays open so the notice can be read
+    onSaved(saved.saved, saved.notice);
   }, [saved, onSaved, entry, accountId]);
 
   const split = type === "expense" ? items : null;
@@ -416,6 +422,8 @@ function PhoneFields({ accounts, categories, today, setAsideItems, entry, onSave
           {state.errors?.date && <p id="date-error" className="text-sm text-destructive">{state.errors.date}</p>}
           <Input id="note" name="note" aria-label="Note (optional)" placeholder="Add a note" className="h-12" defaultValue={state.values?.note} {...invalid(state, "note")} />
           {state.errors?.note && <p id="note-error" className="text-sm text-destructive">{state.errors.note}</p>}
+          <PhotoField current={entry?.photo ? { id: entry.id, version: entry.photo.slice(-10) } : null} />
+          {saved.notice && <p role="status" className="text-sm text-muted-foreground">{saved.notice}</p>}
         </div>
       </div>
       <div className="border-t bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
@@ -484,7 +492,7 @@ function AccountSelect({ label, name, accounts, state, other, value, onChange, s
 }
 
 // paidTo is left out for goals: Add money goes into the goal's own account, so there is no one to name.
-type PaymentToEdit = { id: string; amount: number; date: string; accountId: string; note: string | null; paidTo?: string | null };
+type PaymentToEdit = { id: string; amount: number; date: string; accountId: string; note: string | null; paidTo?: string | null; photo?: string | null };
 
 /** Edit on a bill, installment, debt or goal payment: amount, date, account and note. `amountLocked` shows the amount but can't change it. */
 export function EditPayment({ payment, accounts, accountLabel = "Paid from", paidToLabel = "To (optional)", amountLocked = false }: {
@@ -516,7 +524,7 @@ function PaymentFields({ payment, accounts, accountLabel, paidToLabel, amountLoc
     type: "", accountId: payment.accountId, toAccountId: "", toName: "", categoryId: "", amount: toInput(payment.amount), date: payment.date, payee: "", note: payment.note ?? "", setAside: "", paidTo: payment.paidTo ?? "",
   } };
   useEffect(() => {
-    if (saved.ok) onSaved();
+    if (saved.ok && !saved.notice) onSaved(); // with a notice the dialog stays open so it can be read
   }, [saved, onSaved]);
 
   return (
@@ -539,6 +547,8 @@ function PaymentFields({ payment, accounts, accountLabel, paidToLabel, amountLoc
       <Field label="Note (optional)" name="note" state={state}>
         <Input id="note" name="note" defaultValue={state.values?.note} {...invalid(state, "note")} />
       </Field>
+      <PhotoField current={payment.photo ? { id: payment.id, version: payment.photo.slice(-10) } : null} />
+      {saved.notice && <p role="status" className="text-sm text-muted-foreground">{saved.notice}</p>}
       <DialogFooter>
         <DialogClose asChild>
           <Button type="button" variant="secondary">Cancel</Button>

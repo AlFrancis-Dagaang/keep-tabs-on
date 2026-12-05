@@ -8,6 +8,7 @@ import { installments, transactions } from "@/db/schema";
 import { getUserId } from "@/lib/auth/server";
 import { loadBalances } from "@/lib/balances";
 import { type Tx, withUser } from "@/lib/db";
+import { savePhoto } from "@/lib/photo";
 import { formatDate, nextDueDate, parseMoney, progressBlocks } from "@/lib/money";
 import { getMoney } from "@/lib/settings";
 
@@ -101,6 +102,7 @@ export async function payInstallment(_: FormState, formData: FormData): Promise<
   if (!parsed.success) return { values, errors: fieldErrors(parsed.error) };
 
   const payment = parsed.data;
+  let paymentId: string;
   const result = await withUser(userId, async (tx): Promise<FormState> => {
     const { accounts: owned, balance } = await loadBalances(tx, userId, { lock: true });
     const [installment] = await tx.select().from(installments)
@@ -114,10 +116,10 @@ export async function payInstallment(_: FormState, formData: FormData): Promise<
     if (balance(from.id)! < installment.monthlyAmount) {
       return { errors: { installmentId: `Only ${money(balance(from.id)!)} in ${from.name}.` } };
     }
-    await tx.insert(transactions).values({
+    [{ id: paymentId }] = await tx.insert(transactions).values({
       userId, type: "expense", amount: installment.monthlyAmount, date: payment.date, accountId: from.id,
       installmentId: installment.id, payee: installment.name, paidTo: payment.paidTo, note: payment.note,
-    });
+    }).returning({ id: transactions.id });
     const next = nextDueDate(installment.nextDueDate, "monthly", installment.dueDay);
     const finished = paid + 1 >= installment.months;
     if (!finished) {
@@ -140,6 +142,9 @@ export async function payInstallment(_: FormState, formData: FormData): Promise<
     return { ok: true, saved };
   });
   if (!result.ok) return { values, ...result };
+  // The payment is saved; a failed photo must not undo it, so its error rides on the finished screen.
+  const { error } = await savePhoto(userId, paymentId!, formData);
+  if (error) result.saved!.figures.at(-1)!.sub = error;
   refresh();
   return result;
 }

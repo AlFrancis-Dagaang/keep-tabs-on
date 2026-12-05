@@ -8,6 +8,7 @@ import { bills, transactions } from "@/db/schema";
 import { getUserId } from "@/lib/auth/server";
 import { loadBalances } from "@/lib/balances";
 import { type Tx, withUser } from "@/lib/db";
+import { savePhoto } from "@/lib/photo";
 import { formatDate, nextDueDate, parseMoney, progressBlocks } from "@/lib/money";
 import { getMoney } from "@/lib/settings";
 
@@ -106,6 +107,7 @@ export async function payBill(_: FormState, formData: FormData): Promise<FormSta
   if (!parsed.success) return { values, errors: fieldErrors(parsed.error) };
 
   const payment = parsed.data;
+  let paymentId: string;
   const result = await withUser(userId, async (tx): Promise<FormState> => {
     const { accounts, balance } = await loadBalances(tx, userId, { lock: true });
     const [bill] = await tx.select().from(bills).where(and(eq(bills.id, payment.billId), eq(bills.userId, userId))).for("update");
@@ -118,11 +120,11 @@ export async function payBill(_: FormState, formData: FormData): Promise<FormSta
     if (balance(from.id)! < payment.amount) return { errors: { amount: `Only ${money(balance(from.id)!)} in ${from.name}.` } };
 
     const completed = payment.amount === left;
-    await tx.insert(transactions).values({
+    [{ id: paymentId }] = await tx.insert(transactions).values({
       userId, type: "expense", amount: payment.amount, date: payment.date, accountId: from.id, billId: bill.id, payee: bill.name, paidTo: payment.paidTo, note: payment.note,
       // The cycle it closes: kept in SQL (a JS Date drops microseconds) so removing this payment can reopen that cycle.
       rolledCycleStart: completed ? sql`(select cycle_start from bills where id = ${bill.id})` : null,
-    });
+    }).returning({ id: transactions.id });
     const next = nextDueDate(bill.nextDueDate, bill.repeat, bill.dueDay);
     if (completed) {
       // now() is the transaction's start, the same as this payment's created_at, so it counts toward the cycle it closed.
@@ -146,6 +148,9 @@ export async function payBill(_: FormState, formData: FormData): Promise<FormSta
     return { ok: true, completed, saved };
   });
   if (!result.ok) return { values, ...result };
+  // The payment is saved; a failed photo must not undo it, so its error rides on the finished screen.
+  const { error } = await savePhoto(userId, paymentId!, formData);
+  if (error) result.saved!.figures.at(-1)!.sub = error;
   refresh();
   return result;
 }

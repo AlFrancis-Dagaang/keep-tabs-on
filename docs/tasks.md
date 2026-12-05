@@ -310,3 +310,13 @@ Status: todo
 - [ ] Reachable from the sidebar and the phone More sheet, with a link from Insights to that month's edition; prints cleanly (black on white) so the browser's Save as PDF works
 - [ ] Unchanged: schema, balance math, every server action, Insights' own figures
 - [ ] `pnpm lint`, `pnpm test` and `pnpm build` pass; `docs/design.md` describes it; the nine UX-laws questions answered in the plan and again before `/validate`; looked at signed in on dev at 390px and desktop, on a day and on the month with entries
+
+## T-38: A photo on an entry
+Status: todo
+- [ ] Add and Edit entry (income, expense, transfer) and the Pay bill, Pay debt, Pay installment and Edit payment dialogs have an optional "Photo": on a phone it opens the camera or the gallery, on desktop a file picker. One photo per entry, shown as a preview with Replace and Remove
+- [ ] The photo is shrunk on the device before upload (longest side 1600px, JPEG) and a small thumbnail (320px) is made beside it; only JPEG, PNG or WebP pictures are accepted, with a clear message otherwise
+- [ ] Activity shows the small thumbnail on the entry's row (phone card and desktop table); only tapping it loads the full photo, closable. Payment histories on the bill, debt and installment pages show the same thumbnail
+- [ ] Photos are private: stored in a private Vercel Blob store and served only through a signed-in route that checks the entry is yours; anyone else gets 404
+- [ ] Replacing or removing a photo, and removing the entry, deletes the stored files; an upload that fails never loses the saved entry, and says so
+- [ ] Unchanged: balance math and the >= 0 checks, every figure, search, grouped expenses, the entry's other fields
+- [ ] `pnpm lint`, `pnpm test` (DB tests 3 times) and `pnpm build` pass; additive migration on dev; `docs/design.md` describes it; the nine UX-laws questions answered in the plan and again before `/validate`; looked at signed in on dev at 390px and desktop, with a real photo

@@ -6,6 +6,7 @@ import { FormSheetContent, useBackToClose } from "@/components/form-sheet";
 import { type Paid, PaidScreen } from "@/components/finished-screen";
 import { announceCompleted, PixelBar, useCompletedFlash } from "@/components/pixel-bar";
 import { Banknote, Pencil, Plus, Trash2 } from "lucide-react";
+import { PhotoField } from "@/components/photo-field";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -154,6 +155,7 @@ function PayFields({ bill, accounts, today, onSaved }: { bill: { id: string; lef
       <Field label="Note (optional)" name="note" state={state}>
         <Input id="note" name="note" defaultValue={values?.note ?? undefined} {...invalid(state, "note")} />
       </Field>
+      <PhotoField />
       <DialogFooter>
         <Button type="submit" disabled={pending}>{pending ? "Saving…" : "Record payment"}</Button>
       </DialogFooter>

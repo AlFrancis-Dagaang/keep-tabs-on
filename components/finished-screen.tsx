@@ -10,10 +10,11 @@ import { DialogContent, DialogDescription, DialogTitle } from "@/components/ui/d
 import { usePhone } from "@/lib/use-phone";
 
 /** The moment after a save (docs/design.md): clay hero with a check, what changed, figures and one strong Done. Fills the Add entry sheet on a phone and sits in its dialog on desktop. */
-export function FinishedScreen({ headline, amount, chip, figures, blocks, win = false, onDone, onAnother, onView, href, view = "View in Activity" }: {
+export function FinishedScreen({ headline, amount, chip, figures, blocks, win = false, notice, onDone, onAnother, onView, href, view = "View in Activity" }: {
   headline: string; amount: string; chip: string;
   figures: { label: string; value: string; sub?: string }[]; // the first one carries the blocks
   blocks: number; // 12 on the entry screen as a flourish, real progress on payment screens
+  notice?: string; // something that did not save with it, shown under the headline
   win?: boolean; // a finished bill cycle or debt: the first card turns green
   onDone: () => void; onAnother?: () => void; onView: () => void; href: string; view?: string; // the link: Activity after an entry, the item's page after a payment
 }) {
@@ -25,6 +26,7 @@ export function FinishedScreen({ headline, amount, chip, figures, blocks, win = 
         <div className="my-1 font-serif text-[46px] leading-[1.05] font-medium tabular-nums">{amount}</div>
         <span className="inline-block rounded-full bg-white/20 px-3 py-1 text-[13px]">{chip}</span>
       </div>
+      {notice && <p className="text-center text-sm text-muted-foreground max-md:px-4">{notice}</p>}
       <div className="grid content-start gap-2.5 max-md:flex-1 max-md:px-4 md:grid-cols-2">
         {figures.map((figure, i) => (
           <div key={figure.label} className={`grid gap-1 rounded-2xl border bg-surface px-4 py-3.5 ${win && i === 0 ? "border-[#0F7A47] dark:border-[#4CC38A]" : ""}`}>

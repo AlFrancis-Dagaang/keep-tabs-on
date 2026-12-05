@@ -49,7 +49,7 @@ async function BillDetail({ params, searchParams }: { params: Promise<{ id: stri
     first: (await tx.select({ date: min(transactions.date) }).from(transactions).where(eq(transactions.billId, id.data)))[0]?.date,
     payments: await tx
       .select({
-        id: transactions.id, date: transactions.date, amount: transactions.amount, note: transactions.note, paidTo: transactions.paidTo, account: accounts.name, accountId: transactions.accountId,
+        id: transactions.id, date: transactions.date, amount: transactions.amount, note: transactions.note, photo: transactions.photo, paidTo: transactions.paidTo, account: accounts.name, accountId: transactions.accountId,
         // Compared in SQL: the payment that closed the last cycle has the same created_at as cycle_start.
         open: sql<boolean>`${transactions.createdAt} > ${bills.cycleStart}`, closing: sql<boolean>`${transactions.createdAt} = ${bills.cycleStart}`,
       })
