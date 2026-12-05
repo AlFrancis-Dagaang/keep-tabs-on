@@ -70,3 +70,7 @@ One line per file, newest last: `- [Title](path) — one-line hook`
 - [T-31](tasks/T-31.md) — Table and page fixes from the UX-laws review: what's left on rows, folded budget history, setup finish and sign-in feedback, 44px back links, Currency Saved state, clearer numbers on account, Budget and Insights
 - [T-32](tasks/T-32.md) — Transfer "For" picker: searchable grouped sheet with plain names on phone and desktop, "For" as its own field on a phone transfer, and one Details column (payee over category) on the Activity table
 - [T-33](tasks/T-33.md) — "What" field instead of Payee: worded for what people type, under Category on phone and desktop, no More row
+- [T-34](tasks/T-34.md) — Activity totals and pages on the web: a Today / This month / All time grid per type, day subtotal rows, 25 entries per page
+- [T-35](tasks/T-35.md) — Account cards split by net worth on phone and desktop, and a transfer From "Someone else" that saves as income
+- [T-36](tasks/T-36.md) — Grouped expense: one entry with many items (new items table), shown as one row that opens to its items
+- [Check the schema before drawing the mock](lessons/2026-12-05-check-schema-before-mock.md) — "like To" was not symmetric: From has a required account, so the mock had to carry a decision

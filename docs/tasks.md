@@ -274,3 +274,20 @@ Status: done
 - [x] "What": the payee field is worded "What (optional)" on an expense ("From (optional)" on income, a transfer has neither), placeholder "Coffee" ("Employer"); on a phone it sits under Category with no "More" row, on desktop right after Category; Note stays as the optional extra detail
 - [x] Unchanged: the `payee` column and its 60-character limit, search, the Details column, every other field, balance math, schema and every server action's logic (only the length message reads "Keep it under 60 characters.")
 - [x] `pnpm lint`, `pnpm test` and `pnpm build` pass; `docs/design.md` describes it; mock `prototypes/what-field.html` approved by the owner
+
+## T-34: Activity totals and pages on the web
+Status: done
+- [x] Totals grid (desktop Activity): Expense, Income and Transfer for Today, This month and All time, with entry counts, unaffected by filters; phones keep the hero block
+- [x] Day subtotals: each day starts with a muted row of its entry count and totals, over the whole day under the current filters
+- [x] Pagination: 25 entries per page (`page` in the URL, clamped), footer with "a–b of N", Prev, numbers and Next; any filter change returns to page 1
+- [x] Unchanged: hero figures, row content and actions, search and filters, balance math, schema, server actions
+- [x] `pnpm lint`, `pnpm test` and `pnpm build` pass; `docs/design.md` describes it
+
+## T-35: Account cards split by net worth, and a transfer From "Someone else"
+Status: done
+- [x] Accounts is a grid of cards on phone and desktop; the desktop table is gone; each card keeps icon, name link, balance and ⋯
+- [x] Two sections under the Net worth card: "In net worth · N" and "Not in net worth · N", each with its sum; an empty section is hidden
+- [x] Transfer From gets "Someone else…" on a new entry (desktop and phone): it switches the form to Income with the To account as Account; saved as an income
+- [x] Unchanged: net worth figure, balances, account page and form, `saveEntry` and its validation, schema, To "Someone else…", editing existing entries
+- [x] `pnpm lint`, `pnpm test` and `pnpm build` pass; `docs/design.md` describes both
+

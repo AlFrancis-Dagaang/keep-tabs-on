@@ -1,0 +1,237 @@
+<!doctype html>
+<!-- Covers: (A) Activity totals on desktop: Today / This month / All time per type, per-day subtotal, pagination. (B) Accounts as cards, split "In net worth" / "Not in net worth", phone + desktop. (C) Transfer From can be "Someone else" like To. (D) Grouped expense: one entry, many members. Throwaway mock, fake numbers. Click the tabs on top; click a group row to expand; click Next/Prev. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototype: totals, pagination, account cards, grouped expense</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Source+Serif+4:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#faf9f5;--surface:#fff;--line:#e3e1d8;--fg:#1f1e1c;--muted:#6e6b63;--sec:#efece3;--green:#0F7A47;--hero:#2f5d50}
+*{box-sizing:border-box}
+body{margin:0;background:#cfc9bb;font-family:"Instrument Sans",system-ui,sans-serif;color:var(--fg);padding:20px}
+.tabs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:20px}
+.tabs button{border:0;border-radius:99px;padding:10px 16px;font:500 14px inherit;font-family:inherit;background:#fff8;cursor:pointer;min-height:44px}
+.tabs button.on{background:#1f1e1c;color:#fff}
+.sec{display:none;gap:28px;justify-content:center;align-items:flex-start;flex-wrap:wrap}.sec.on{display:flex}
+h2.cap{font:500 14px "Instrument Sans";margin:0 0 8px;color:#333;text-align:center}
+.desk{width:880px;max-width:100%;background:var(--bg);border-radius:12px;border:6px solid #111;padding:20px}
+.phone{width:375px;height:720px;background:var(--bg);border-radius:36px;border:8px solid #111;overflow:auto;padding:14px}
+h1{font:500 28px "Source Serif 4",serif;margin:0 0 2px}.sub{color:var(--muted);font-size:14px;margin-bottom:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.num{font-family:"Source Serif 4",serif;font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+/* totals grid */
+.tot{display:grid;grid-template-columns:110px repeat(3,1fr);margin-bottom:14px;overflow:hidden}
+.tot div{padding:10px 14px;border-bottom:1px solid var(--line);font-size:14px}
+.tot .h{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;background:var(--sec)}
+.tot .r{font-weight:500}
+.tot .v{font:500 20px "Source Serif 4",serif;text-align:right}
+.tot .v small{display:block;font:400 11px "Instrument Sans";color:var(--muted)}
+.tot .last{border-bottom:0}
+.tools{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.ctl{height:36px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:0 12px;display:flex;align-items:center;font-size:14px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-weight:500;color:var(--muted);padding:10px 12px;border-bottom:1px solid var(--line)}
+td{padding:10px 12px;border-bottom:1px solid var(--line)}
+.dayrow td{background:var(--sec);font-size:13px;padding:7px 12px}
+.dayrow b{font-weight:600}
+.r{text-align:right}.tab{font-variant-numeric:tabular-nums}
+.pager{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;font-size:14px}
+.pager button{border:1px solid var(--line);background:var(--surface);border-radius:8px;height:36px;min-width:36px;padding:0 12px;font:inherit;cursor:pointer}
+.pager button[disabled]{opacity:.4;cursor:default}
+.pager .pg{display:flex;gap:6px;align-items:center}
+.pager .cur{background:var(--fg);color:#fff;border-color:var(--fg)}
+.badge{display:inline-block;font-size:12px;background:var(--sec);border-radius:99px;padding:2px 8px;color:var(--muted);margin-left:6px}
+.grp{cursor:pointer}.grp:hover td{background:#f6f4ec}
+.mem td{background:#fcfbf7;color:var(--muted);font-size:13px;padding-left:36px}
+.chev{display:inline-block;width:14px;transition:transform .15s}.open .chev{transform:rotate(90deg)}
+/* accounts */
+.sh{font:600 12px "Instrument Sans";text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:16px 0 8px;display:flex;justify-content:space-between}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.acc{border-radius:16px;padding:14px;color:#fff;min-height:112px;display:flex;flex-direction:column;justify-content:space-between}
+.acc .n{display:flex;gap:8px;align-items:center;font-weight:600;font-size:15px}
+.acc .ic{width:32px;height:32px;border-radius:10px;background:#fff3;display:grid;place-items:center;font-size:13px}
+.acc .b{font:500 26px "Source Serif 4",serif}
+.acc.out{opacity:.85;filter:saturate(.45)}
+.phone .grid{grid-template-columns:1fr}
+.nw{padding:14px 16px;margin-bottom:4px}.nw .num{font-size:34px}
+/* transfer sheet */
+.sheet{background:var(--bg);border-radius:20px;box-shadow:0 -8px 30px #0003;padding-bottom:12px}
+.sheet h3{margin:0;padding:14px 16px 8px;font:500 18px "Source Serif 4",serif}
+.opt{min-height:48px;padding:6px 16px;display:flex;justify-content:space-between;align-items:center;font-size:15px}
+.opt small{color:var(--muted)}.opt.sel{background:var(--sec);font-weight:600}
+.opt.other{border-top:1px solid var(--line);color:var(--green);font-weight:500}
+.in{margin:8px 16px;height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;display:flex;align-items:center;background:var(--surface);font-size:14px}
+.pair{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center;margin:0 0 10px}
+.pick{min-height:44px;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:6px 12px;font-size:14px}
+.pick small{display:block;color:var(--muted);font-size:12px}
+.note{font-size:13px;color:var(--muted);max-width:360px;margin:8px auto 0}
+.hero{background:var(--hero);color:#fff;border-radius:0 0 24px 24px;margin:-14px -14px 14px;padding:16px;text-align:center}
+.hero b{font:400 40px "Source Serif 4",serif;display:block}
+.chips{display:flex;gap:6px;overflow:auto;margin-bottom:12px}
+.chips span{border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:8px 12px;font-size:13px;white-space:nowrap}
+.chips .on{background:var(--fg);color:#fff}
+.ic2{display:flex;gap:10px;align-items:center;padding:10px 12px;margin-bottom:8px}
+.ic2 .t{width:40px;height:40px;border-radius:12px;background:var(--sec);display:grid;place-items:center}
+.ic2 .m{flex:1;min-width:0;font-weight:500}.ic2 .m small{display:block;font-weight:400;color:var(--muted);font-size:13px}
+.dh{font-size:13px;color:var(--muted);margin:10px 2px 6px;display:flex;justify-content:space-between}
+</style>
+</head>
+<body>
+<div class="tabs" id="tabs">
+  <button data-s="a" class="on">A · Activity totals + pages (web)</button>
+  <button data-s="b">B · Account cards (web + phone)</button>
+  <button data-s="c">C · Transfer From: someone else</button>
+  <button data-s="d">D · Grouped expense</button>
+</div>
+
+<!-- A -->
+<div class="sec on" id="a">
+  <div>
+    <h2 class="cap">Desktop Activity: totals grid on top, day subtotal rows, 25 per page</h2>
+    <div class="desk">
+      <h1>Activity</h1><div class="sub">Income, expenses and transfers.</div>
+      <div class="card tot">
+        <div class="h"></div><div class="h r">Today</div><div class="h r">This month</div><div class="h r">All time</div>
+        <div class="r">Expense</div><div class="v">−₱1,240<small>3 entries</small></div><div class="v">−₱18,420<small>41 entries</small></div><div class="v">−₱96,310<small>212 entries</small></div>
+        <div class="r">Income</div><div class="v">₱0<small>0 entries</small></div><div class="v">₱32,000<small>2 entries</small></div><div class="v">₱184,500<small>11 entries</small></div>
+        <div class="r last">Transfer</div><div class="v last">₱500<small>1 entry</small></div><div class="v last">₱9,500<small>6 entries</small></div><div class="v last">₱41,000<small>38 entries</small></div>
+      </div>
+      <div class="tools"><div class="ctl" style="width:240px">🔍 Search payee, note or category</div><div class="ctl">All types ▾</div><div class="ctl">December 2026 ▾</div></div>
+      <div class="card" style="overflow:hidden">
+        <table id="tbl"></table>
+        <div class="pager"><span class="muted" id="range"></span><span class="pg" id="pg"></span></div>
+      </div>
+    </div>
+    <p class="note">The grid always shows all three periods, whatever the date filter says. The filtered range still drives the table and the pages. Pages are 25 rows; totals cover every row, not just the page.</p>
+  </div>
+</div>
+
+<!-- B -->
+<div class="sec" id="b">
+  <div>
+    <h2 class="cap">Desktop Accounts</h2>
+    <div class="desk">
+      <h1>Accounts</h1><div class="sub">Every place your money sits.</div>
+      <div class="card nw"><div class="muted" style="font-size:14px">Net worth</div><div class="num" style="font-size:36px">₱48,250.00</div><div class="muted" style="font-size:13px">Excludes 2 accounts</div></div>
+      <div class="sh"><span>In net worth · 4</span><span>₱48,250.00</span></div>
+      <div class="grid">
+        <div class="acc" style="background:#2f5d50"><div class="n"><span class="ic">BDO</span>BDO Savings</div><div class="b">₱31,400.00</div></div>
+        <div class="acc" style="background:#1f6feb"><div class="n"><span class="ic">G</span>GCash</div><div class="b">₱6,850.00</div></div>
+        <div class="acc" style="background:#8a5a2b"><div class="n"><span class="ic">₱</span>Cash on hand</div><div class="b">₱2,000.00</div></div>
+        <div class="acc" style="background:#6b3fa0"><div class="n"><span class="ic">M</span>Maya</div><div class="b">₱8,000.00</div></div>
+      </div>
+      <div class="sh"><span>Not in net worth · 2</span><span>₱14,300.00</span></div>
+      <div class="grid">
+        <div class="acc out" style="background:#2f5d50"><div class="n"><span class="ic">SB</span>Savings for Mom</div><div class="b">₱12,000.00</div></div>
+        <div class="acc out" style="background:#8a5a2b"><div class="n"><span class="ic">E</span>Emergency envelope</div><div class="b">₱2,300.00</div></div>
+      </div>
+    </div>
+  </div>
+  <div>
+    <h2 class="cap">Phone Accounts</h2>
+    <div class="phone">
+      <div class="card nw"><div class="muted" style="font-size:14px">Net worth</div><div class="num">₱48,250.00</div><div class="muted" style="font-size:12px">Excludes 2 accounts</div></div>
+      <div class="sh"><span>In net worth · 4</span><span>₱48,250</span></div>
+      <div class="grid">
+        <div class="acc" style="background:#2f5d50"><div class="n"><span class="ic">BDO</span>BDO Savings</div><div class="b">₱31,400.00</div></div>
+        <div class="acc" style="background:#1f6feb"><div class="n"><span class="ic">G</span>GCash</div><div class="b">₱6,850.00</div></div>
+      </div>
+      <div class="sh"><span>Not in net worth · 2</span><span>₱14,300</span></div>
+      <div class="grid">
+        <div class="acc out" style="background:#2f5d50"><div class="n"><span class="ic">SB</span>Savings for Mom</div><div class="b">₱12,000.00</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- C -->
+<div class="sec" id="c">
+  <div>
+    <h2 class="cap">Add entry → Transfer (phone)</h2>
+    <div class="phone" style="background:#cfd8d3;padding:0;position:relative;overflow:hidden">
+      <div style="padding:16px"><div class="pair"><div class="pick"><small>From</small>Someone else: Mom</div><span>→</span><div class="pick"><small>To</small>GCash</div></div></div>
+      <div class="sheet" style="position:absolute;inset:auto 0 0 0;height:75%">
+        <h3>From</h3>
+        <div class="opt sel"><span>BDO Savings</span><small>₱31,400</small></div>
+        <div class="opt"><span>GCash</span><small>₱6,850</small></div>
+        <div class="opt"><span>Cash on hand</span><small>₱2,000</small></div>
+        <div class="opt other"><span>Someone else…</span><span>›</span></div>
+        <div class="in">Name, e.g. Mom</div>
+        <p class="note" style="margin:6px 16px">Same as "To". Money lands in the To account; no account is reduced.</p>
+      </div>
+    </div>
+  </div>
+  <div style="max-width:360px">
+    <p class="note" style="max-width:none"><b>Needs your decision.</b> The database requires every transfer to leave one of your accounts (<code>accountId</code> is required), and the "To someone else" side is stored as a name. A "From someone else" transfer has no source account. Two ways:</p>
+    <p class="note" style="max-width:none"><b>1 · Save it as an Income</b> with "From: Mom" (the Income form already has this). No schema change. Shows as Income in Activity, counted in Income totals. Recommended.</p>
+    <p class="note" style="max-width:none"><b>2 · Real transfer, new <code>from_name</code> column</b> and <code>accountId</code> made nullable. Shows as Transfer, counted in Transfer totals. Touches balances, RLS checks, the constraint and every query that joins the source account.</p>
+  </div>
+</div>
+
+<!-- D -->
+<div class="sec" id="d">
+  <div>
+    <h2 class="cap">Desktop: one entry, many members</h2>
+    <div class="desk">
+      <div class="card" style="overflow:hidden">
+        <table id="tbl2"></table>
+      </div>
+      <p class="note" style="max-width:none">The group is one entry: one date, one account, one amount (the sum of the members). Click it to see the products. Balance math sees a single expense.</p>
+    </div>
+  </div>
+  <div>
+    <h2 class="cap">Phone</h2>
+    <div class="phone">
+      <div class="dh"><span>Today</span></div>
+      <div class="card ic2" id="pg1"><div class="t">🛒</div><div class="m">Grocery <span class="badge">4 items</span><small>Food · GCash</small></div><b class="tab">−₱1,180</b></div>
+      <div id="pm" style="display:none;margin:-4px 0 8px 22px;border-left:2px solid var(--line);padding-left:12px;font-size:14px">
+        <div style="display:flex;justify-content:space-between;padding:6px 0"><span>Rice 5kg</span><span class="tab">₱320</span></div>
+        <div style="display:flex;justify-content:space-between;padding:6px 0"><span>Eggs</span><span class="tab">₱120</span></div>
+        <div style="display:flex;justify-content:space-between;padding:6px 0"><span>Chicken</span><span class="tab">₱440</span></div>
+        <div style="display:flex;justify-content:space-between;padding:6px 0"><span>Vegetables</span><span class="tab">₱300</span></div>
+      </div>
+      <div class="card ic2"><div class="t">☕</div><div class="m">Coffee<small>Food · Cash</small></div><b class="tab">−₱120</b></div>
+      <p class="note">Tap the group to open its members. Add entry gets "Split into items" under Amount: a name + amount per row, the total fills itself.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.sec').forEach(s=>s.classList.toggle('on',s.id===b.dataset.s));
+});
+// A: fake 132 rows, 25 per page
+const names=['Jollibee','Grab','Meralco','Netflix','Uniqlo','Shopee','Coffee','Mercury Drug','Load','Rent'];
+const rows=[];let d=5;for(let i=0;i<132;i++){if(i&&i%3==0)d=Math.max(1,d-1);rows.push({d:d,n:names[i%10],c:['Food','Transport','Bills','Fun'][i%4],a:['GCash','BDO','Cash'][i%3],v:(i*37)%900+60});}
+let page=1;const per=25,pages=Math.ceil(rows.length/per);
+function draw(){
+  const s=(page-1)*per,slice=rows.slice(s,s+per);let h='<tr><th>Date</th><th>Details</th><th>Account</th><th class="r">Amount</th></tr>',last=0;
+  slice.forEach(r=>{
+    if(r.d!==last){last=r.d;const day=slice.filter(x=>x.d===r.d);const t=day.reduce((a,x)=>a+x.v,0);
+      h+=`<tr class="dayrow"><td colspan="4"><b>${r.d==5?'Today':'Dec '+r.d}</b> <span class="muted">· ${day.length} entries · Spent <b>₱${t.toLocaleString()}</b></span></td></tr>`;}
+    h+=`<tr><td class="tab muted">Dec ${r.d}</td><td>${r.n}<div class="muted" style="font-size:13px">${r.c}</div></td><td>${r.a}</td><td class="r tab">−₱${r.v.toLocaleString()}</td></tr>`;});
+  $('#tbl').innerHTML=h;
+  $('#range').textContent=`${s+1}–${s+slice.length} of ${rows.length}`;
+  let p=`<button ${page==1?'disabled':''} onclick="go(${page-1})">‹ Prev</button>`;
+  for(let i=1;i<=pages;i++)p+=`<button class="${i==page?'cur':''}" onclick="go(${i})">${i}</button>`;
+  p+=`<button ${page==pages?'disabled':''} onclick="go(${page+1})">Next ›</button>`;$('#pg').innerHTML=p;
+}
+function go(n){page=n;draw()}draw();
+// D
+let open=false;
+function d2(){
+  let h='<tr><th>Date</th><th>Details</th><th>Account</th><th class="r">Amount</th></tr>';
+  h+=`<tr class="grp ${open?'open':''}" onclick="open=!open;d2()"><td class="tab muted">Today</td><td><span class="chev">›</span>Grocery <span class="badge">4 items</span><div class="muted" style="font-size:13px;padding-left:14px">Food</div></td><td>GCash</td><td class="r tab">−₱1,180</td></tr>`;
+  if(open)[['Rice 5kg',320],['Eggs',120],['Chicken',440],['Vegetables',300]].forEach(m=>h+=`<tr class="mem"><td></td><td>${m[0]}</td><td></td><td class="r tab">₱${m[1]}</td></tr>`);
+  h+=`<tr><td class="tab muted">Today</td><td>Coffee<div class="muted" style="font-size:13px">Food</div></td><td>Cash</td><td class="r tab">−₱120</td></tr>`;
+  $('#tbl2').innerHTML=h;
+}
+d2();
+$('#pg1').onclick=()=>{const m=$('#pm');m.style.display=m.style.display=='none'?'block':'none'};
+</script>
+</body>
+</html>
