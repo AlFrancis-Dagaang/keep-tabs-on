@@ -123,7 +123,14 @@ function Fields({ accounts, categories, today, setAsideItems, entry, onSaved }: 
   const [type, setType] = useState<Transaction["type"]>(entry?.type ?? "expense");
   const [toOther, setToOther] = useState(!!entry?.toName); // a transfer to someone outside your accounts
   const [setAside, setSetAside] = useState((saved.values?.setAside ?? (entry && linkOf(entry))) || "");
-  const [lastId] = useState(() => (entry ? "" : lastAccount(accounts)));
+  const [fromId, setFromId] = useState(() => state.values?.accountId || (entry ? "" : lastAccount(accounts)));
+  const [toId, setToId] = useState(state.values?.toAccountId ?? "");
+  // "Someone else" as the source is an income: the To account becomes the Account.
+  const pickFrom = (value: string) => {
+    if (value !== OTHER) return setFromId(value);
+    setType("income");
+    setFromId(toId === OTHER ? "" : toId);
+  };
   useEffect(() => {
     if (!saved.ok) return;
     if (saved.saved) {
@@ -152,10 +159,10 @@ function Fields({ accounts, categories, today, setAsideItems, entry, onSaved }: 
           </SelectContent>
         </Select>
       </Field>
-      <AccountSelect label={type === "transfer" ? "From" : "Account"} name="accountId" accounts={accounts} state={state} fallback={lastId} />
+      <AccountSelect label={type === "transfer" ? "From" : "Account"} name="accountId" accounts={accounts} state={state} value={fromId} onChange={pickFrom} someoneElse={type === "transfer" && !entry} />
       {type === "transfer" ? (
         <>
-          <AccountSelect label="To" name="toAccountId" accounts={accounts} state={state} other={{ chosen: toOther, onChange: setToOther, name: state.values?.toName }} />
+          <AccountSelect label="To" name="toAccountId" accounts={accounts} state={state} onChange={setToId} other={{ chosen: toOther, onChange: setToOther, name: state.values?.toName }} />
           {toOther && (
             <Field label="Name" name="toName" state={state}>
               <Input id="toName" name="toName" placeholder="Mom" defaultValue={state.values?.toName} {...invalid(state, "toName")} />
@@ -248,6 +255,14 @@ function PhoneFields({ accounts, categories, today, setAsideItems, entry, onSave
   const [to, setTo] = useState(entry?.toName ? OTHER : entry?.toAccountId ?? ""); // an account id, OTHER for a name, or none yet
   const [categoryId, setCategoryId] = useState(entry?.categoryId ?? "");
   const [setAside, setSetAside] = useState(entry ? linkOf(entry) : "");
+  // "Someone else" as the source is an income: the To account becomes the Account.
+  const pickFrom = (value: string) => {
+    if (value !== OTHER) return setAccountId(value);
+    setType("income");
+    setCategoryId("");
+    setAccountId(to === OTHER ? "" : to);
+    setTo("");
+  };
   const [amountLength, setAmountLength] = useState(state.values?.amount?.length ?? 0);
   useEffect(() => {
     if (!saved.ok) return;
@@ -310,7 +325,7 @@ function PhoneFields({ accounts, categories, today, setAsideItems, entry, onSave
         {transfer ? (
           <div className="grid gap-2">
             <div className="grid grid-cols-[1fr_auto_1fr] items-stretch gap-1">
-              <ChoiceSheet id="accountId" title="From" compact value={accountId} onChange={setAccountId} choices={accountChoices} placeholder="Pick…" invalid={!!state.errors?.accountId} />
+              <ChoiceSheet id="accountId" title="From" compact value={accountId} onChange={pickFrom} choices={entry ? accountChoices : [...accountChoices, { value: OTHER, label: "Someone else…", detail: "Saved as income" }]} placeholder="Pick…" invalid={!!state.errors?.accountId} />
               <ArrowRight className="size-4 self-center text-muted-foreground" aria-hidden />
               <ChoiceSheet
                 id="toAccountId"
@@ -393,8 +408,9 @@ function linkOf(entry: Parameters<typeof setAsideOf>[0]) {
 }
 
 // With `other`, the list ends in "Someone else…", which swaps the account for a free-text name (the select then sends nothing).
-function AccountSelect({ label, name, accounts, state, other, fallback }: {
-  label: string; name: "accountId" | "toAccountId"; accounts: Options["accounts"]; state: FormState; fallback?: string; // fallback: the account to start on when nothing was typed
+// With `value`, the parent holds the choice; `someoneElse` adds a "Someone else…" row that only reports itself to onChange (as OTHER).
+function AccountSelect({ label, name, accounts, state, other, value, onChange, someoneElse }: {
+  label: string; name: "accountId" | "toAccountId"; accounts: Options["accounts"]; state: FormState; value?: string; onChange?: (value: string) => void; someoneElse?: boolean;
   other?: { chosen: boolean; onChange: (chosen: boolean) => void; name?: string };
 }) {
   const { money } = useMoney();
@@ -402,8 +418,12 @@ function AccountSelect({ label, name, accounts, state, other, fallback }: {
     <Field label={label} name={name} state={state}>
       <Select
         name={other?.chosen ? undefined : name}
-        defaultValue={(other?.chosen ? OTHER : state.values?.[name] || fallback) || undefined}
-        onValueChange={other && ((value) => other.onChange(value === OTHER))}
+        value={value}
+        defaultValue={(other?.chosen ? OTHER : state.values?.[name]) || undefined}
+        onValueChange={(next) => {
+          onChange?.(next);
+          other?.onChange(next === OTHER);
+        }}
       >
         <SelectTrigger id={name} className="w-full" {...invalid(state, name)}>
           <SelectValue placeholder="Pick an account" />
@@ -415,6 +435,7 @@ function AccountSelect({ label, name, accounts, state, other, fallback }: {
             </SelectItem>
           ))}
           {other && <SelectItem value={OTHER}>Someone else…</SelectItem>}
+          {someoneElse && <SelectItem value={OTHER}>Someone else… <span className="text-muted-foreground">saved as income</span></SelectItem>}
         </SelectContent>
       </Select>
     </Field>

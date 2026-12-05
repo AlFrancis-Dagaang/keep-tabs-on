@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AccountForm, DeleteAccount, type AccountRow } from "./account-form";
 
-/** The ⋯ on a phone account card. The dialogs sit beside the menu, not in it: a dialog inside a menu item closes with the menu. */
+/** The ⋯ on an account card. The dialogs sit beside the menu, not in it: a dialog inside a menu item closes with the menu. */
 export function AccountMenu({ account }: { account: AccountRow }) {
   const [edit, setEdit] = useState(false);
   const [remove, setRemove] = useState(false);
