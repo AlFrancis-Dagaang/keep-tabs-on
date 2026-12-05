@@ -4,7 +4,7 @@ import { ThemeProvider } from "next-themes";
 import "./globals.css";
 
 const sans = Instrument_Sans({ subsets: ["latin"], variable: "--font-instrument-sans" });
-const serif = Source_Serif_4({ subsets: ["latin"], weight: "500", variable: "--font-source-serif" });
+const serif = Source_Serif_4({ subsets: ["latin"], weight: ["500", "700", "900"], variable: "--font-source-serif" });
 
 export const metadata: Metadata = {
   title: "Keep tabs on",
