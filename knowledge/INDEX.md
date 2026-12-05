@@ -78,3 +78,4 @@ One line per file, newest last: `- [Title](path) — one-line hook`
 - [T-37](tasks/T-37.md) — Wrapped: a daily and monthly tabloid edition, computed on read from existing entries (no schema), November works with no backfill
 - [T-38](tasks/T-38.md) — A photo on an entry: optional, one per entry, private Vercel Blob storage, thumbnail in Activity; the memory-lane gallery proposed separately
 - [T-39](tasks/T-39.md) — An entry page at /activity/[id] with a photo card, details, Edit and Remove; the camera dot replaces the row thumbnail
+- [T-40](tasks/T-40.md) — DROPPED. Memories: a gallery of entries with photos, grouped by month, thumbnails only, tiles open the entry page

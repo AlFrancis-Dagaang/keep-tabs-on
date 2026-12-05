@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- Covers: T-40. Throwaway mock of the Memories gallery: entries that have a photo, as a grid grouped by month, on phone (2 columns with captions, and a denser 3-column alternative), desktop (4 columns) and the empty state. Each tile opens its entry page. Sample data only. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prototype: memories</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Source+Serif+4:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#faf9f5;--surface:#fff;--raised:#f0eee6;--line:#e3e1d8;--fg:#1f1e1c;--muted:#6e6b63;--clay:#c96442}
+@media (prefers-color-scheme:dark){:root{--bg:#1f1f1e;--surface:#262624;--raised:#30302e;--line:#3a3a37;--fg:#eceae3;--muted:#a3a19a}}
+*{box-sizing:border-box}body{margin:0;background:#cfc9bb;font-family:"Instrument Sans",system-ui,sans-serif;color:var(--fg);padding:24px}
+.g{display:flex;gap:26px;justify-content:center;align-items:flex-start;flex-wrap:wrap}.col{display:flex;flex-direction:column;align-items:center;gap:8px}.col h2{font:600 14px "Instrument Sans";margin:0;color:#222}.col p{font-size:12.5px;color:#444;margin:0;text-align:center;max-width:375px}
+.phone{width:375px;height:700px;background:var(--bg);border-radius:36px;border:8px solid #111;overflow:hidden;padding:14px 14px 0}
+.desk{width:900px;height:560px;background:var(--bg);border-radius:12px;border:6px solid #111;overflow:hidden;display:flex}.side{width:150px;border-right:1px solid var(--line);background:var(--surface);padding:16px 12px;font-size:14px;color:var(--muted);display:grid;gap:12px;align-content:start}.side .on{color:var(--fg);font-weight:600}.main{flex:1;padding:22px 30px;overflow:hidden}
+h1{font:500 28px "Source Serif 4",serif;margin:0}.sub{color:var(--muted);font-size:14px;margin:2px 0 12px}
+.pick{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--surface);display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-size:14px;margin-bottom:6px}
+.mh{display:flex;justify-content:space-between;align-items:baseline;margin:14px 2px 8px}.mh b{font:500 18px "Source Serif 4",serif}.mh span{font-size:12px;color:var(--muted)}
+.grid{display:grid;gap:8px}.c2{grid-template-columns:1fr 1fr}.c3{grid-template-columns:repeat(3,1fr);gap:6px}.c4{grid-template-columns:repeat(4,1fr);gap:10px}
+.tile{position:relative;aspect-ratio:1/1;border-radius:14px;overflow:hidden}
+.tile i{position:absolute;inset:auto 0 0 0;padding:22px 9px 8px;background:linear-gradient(transparent,#000a);color:#fff;font-style:normal;font-size:12px;line-height:1.25}.tile i b{display:block;font-size:13px;font-weight:600}
+.c3 .tile{border-radius:10px}.c3 .tile i{display:none}
+.empty{border:2px dashed var(--line);border-radius:16px;padding:36px 18px;text-align:center;color:var(--muted);margin-top:30px}.empty b{display:block;color:var(--fg);font:500 18px "Source Serif 4",serif;margin-bottom:6px}
+.nav{position:absolute;left:0;right:0;bottom:0;height:64px;border-top:1px solid var(--line);background:var(--surface);display:grid;grid-template-columns:repeat(5,1fr);font-size:11px;color:var(--muted);text-align:center;align-items:center}
+.phone{position:relative}
+</style></head><body><div class="g" id="g"></div>
+<script>
+const hues=[["#e7b27a","#b9633b"],["#8fc1a0","#3f7f66"],["#9db7e0","#4a68a8"],["#e5a1a6","#a8505a"],["#d9cf8a","#8a7d2e"],["#b9a5d6","#6c4fa0"]];
+const cap=[["Jollibee","−₱312"],["Groceries","−₱740"],["Birthday cake","−₱1,200"],["Coffee with Ana","−₱180"],["Ramen night","−₱650"],["Sunset walk · Grab","−₱148"]];
+const tile=(n)=>`<div class="tile" style="background:linear-gradient(135deg,${hues[n%6][0]},${hues[n%6][1]})"><i><b>${cap[n%6][0]}</b>${cap[n%6][1]} · ${3+n} Dec</i></div>`;
+const month=(t,count,cls,n0,k)=>`<div class="mh"><b>${t}</b><span>${count} photos</span></div><div class="grid ${cls}">${Array.from({length:k},(_,i)=>tile(n0+i)).join("")}</div>`;
+const head=`<h1>Memories</h1><div class="sub">Everything you took a picture of.</div><div class="pick"><span>📅 All dates</span><span>⌄</span></div>`;
+const nav=`<div class="nav"><span>Overview</span><span>Accounts</span><span>Activity</span><span>Bills</span><span>More</span></div>`;
+let h="";
+h+=`<div class="col"><h2>Phone: 2 columns with captions (default)</h2><div class="phone">${head}${month("December 2026",6,"c2",0,4)}${month("November 2026",9,"c2",2,2)}${nav}</div><p>Each tile shows what and how much; tap opens that entry's page.</p></div>`;
+h+=`<div class="col"><h2>Phone: 3 columns, photos only</h2><div class="phone">${head}${month("December 2026",6,"c3",0,6)}${month("November 2026",9,"c3",2,6)}${nav}</div><p>Denser, more like a camera roll; no captions, the entry page has the details.</p></div>`;
+h+=`<div class="col"><h2>Phone: no photos yet</h2><div class="phone">${head}<div class="empty"><b>No pictures yet</b>Add a photo to any entry and it will show up here.</div>${nav}</div><p>The empty state points at the one thing to do.</p></div>`;
+h+=`<div class="col"><h2>Desktop: 4 columns</h2><div class="desk"><div class="side"><span>Overview</span><span>Accounts</span><span>Activity</span><span>Recurring bills</span><span>Insights</span><span>Wrapped</span><span class="on">Memories</span></div><div class="main">${head}${month("December 2026",6,"c4",0,8)}</div></div><p>Sidebar row "Memories" under Wrapped; month headings with counts, a month picker at the top, 36 photos a page with the same pager as Activity.</p></div>`;
+document.getElementById("g").innerHTML=h;
+</script></body></html>
