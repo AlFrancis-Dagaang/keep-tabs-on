@@ -5,7 +5,7 @@ import { useRef, useState, useTransition } from "react";
 import { cn } from "cn";
 import { setEntryPhoto } from "@/app/(app)/activity/actions";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { PhotoViewer } from "@/components/photo-viewer";
 import { fitWithin } from "@/lib/photo-size";
 
 /** Same shrink-on-device step as PhotoField: about 300 KB posted, the camera's location data dropped. */
@@ -64,15 +64,7 @@ export function PhotoCard({ id, photo, label }: { id: string; photo: string | nu
               <Button type="button" variant="secondary" disabled={pending} className="h-11 flex-1" onClick={() => pick.current?.click()}>Replace</Button>
               <Button type="button" variant="secondary" disabled={pending} className="h-11 flex-1" onClick={() => { const formData = new FormData(); formData.set("removePhoto", "1"); save(formData); }}>Remove photo</Button>
             </div>
-            <Dialog open={open} onOpenChange={setOpen}>
-              <DialogContent showCloseButton={false} className="w-auto max-w-[90vw] justify-items-center sm:max-w-[90vw]">
-                <DialogTitle className="sr-only">{label}</DialogTitle>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={src} alt={label} className="max-h-[70vh] max-w-[90vw] rounded-md object-contain" />
-                <p className="text-sm text-muted-foreground">{label}</p>
-                <DialogClose asChild><Button type="button" variant="outline" className="h-11 min-w-11">Close</Button></DialogClose>
-              </DialogContent>
-            </Dialog>
+            <PhotoViewer open={open} onOpenChange={setOpen} src={src} label={label} />
           </>
         ) : (
           <button type="button" disabled={pending} onClick={() => pick.current?.click()} className="flex min-h-24 w-full flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed bg-surface p-4 text-center font-medium hover:bg-accent">
