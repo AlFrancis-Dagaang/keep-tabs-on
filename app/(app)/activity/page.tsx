@@ -16,7 +16,6 @@ import { Pager } from "@/components/pager";
 import { PhotoGrid } from "@/components/photo-grid";
 import { RowActions } from "@/components/row-actions";
 import { TypeFilter } from "@/components/type-filter";
-import { ViewToggle } from "@/components/view-toggle";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { accounts, categories, transactionItems, transactions, type Transaction } from "@/db/schema";
@@ -209,8 +208,8 @@ async function Activity({ searchParams }: { searchParams: Search }) {
             ))}
           </div>
           <div className="mb-4 flex flex-wrap gap-2 max-md:[&>button]:flex-1">
-            <ViewToggle
-              className="w-full md:order-last md:ml-auto md:w-56"
+            <TypeFilter
+              label="Change view" prefix="View: " className="order-last max-md:basis-full! md:ml-auto"
               items={[{ label: "List", href: typeHref(type, true, false), current: !photos, icon: <List /> }, { label: "Photos", href: typeHref(type, true, true), current: photos, icon: <ImageIcon /> }]}
             />
             <form action="/activity" role="search" className="relative w-full md:w-64">
