@@ -77,8 +77,8 @@ export function PhotoField({ current }: { current?: { id: string; version: strin
           <Button type="button" variant="outline" className="h-11" onClick={remove}>Remove</Button>
         </div>
       ) : (
-        <button type="button" onClick={() => pick.current?.click()} className="flex size-16 flex-col items-center justify-center gap-1 rounded-md border border-dashed text-xs text-muted-foreground hover:bg-accent">
-          <Camera className="size-5" />Add a photo
+        <button type="button" onClick={() => pick.current?.click()} className="flex h-20 w-full items-center justify-center gap-3 rounded-md border-2 border-dashed border-primary/40 bg-primary/5 text-base font-medium text-foreground hover:bg-primary/10 active:bg-primary/15">
+          <Camera className="size-7 text-primary" />Add a photo
         </button>
       )}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
