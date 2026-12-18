@@ -14,7 +14,7 @@ import { cashKey, logos, tileColors } from "@/lib/account-icons";
 import { toInput } from "@/lib/money";
 import { deleteAccount, saveAccount } from "./actions";
 
-export type AccountRow = Pick<Account, "id" | "name" | "includeInNetWorth" | "icon"> & { balance: number };
+export type AccountRow = Pick<Account, "id" | "name" | "includeInNetWorth" | "icon" | "sender"> & { balance: number };
 
 // Given `control`, the dialog is opened from outside (the phone card's ⋯ menu) and has no trigger button.
 type Control = { open: boolean; onOpenChange: (open: boolean) => void };
@@ -66,6 +66,22 @@ function Fields({ account, onSaved }: { account?: AccountRow; onSaved: () => voi
           aria-describedby={state.errors?.name ? "name-error" : undefined}
         />
         {state.errors?.name && <p id="name-error" className="text-sm text-destructive">{state.errors.name}</p>}
+      </div>
+      <div className="grid grid-cols-1 gap-2">
+        <Label htmlFor="sender">Sender <span className="font-normal text-muted-foreground">(optional)</span></Label>
+        <Input
+          id="sender"
+          name="sender"
+          type="email"
+          inputMode="email"
+          autoComplete="off"
+          placeholder="alerts@bank.com"
+          defaultValue={state.values?.sender ?? account?.sender ?? ""}
+          aria-invalid={!!state.errors?.sender}
+          aria-describedby={state.errors?.sender ? "sender-error" : undefined}
+        />
+        <p className="text-sm text-muted-foreground">The address your bank emails come from.</p>
+        {state.errors?.sender && <p id="sender-error" className="text-sm text-destructive">{state.errors.sender}</p>}
       </div>
       <div className="grid grid-cols-1 gap-2">
         <Label htmlFor="balance">Balance today ({symbol})</Label>

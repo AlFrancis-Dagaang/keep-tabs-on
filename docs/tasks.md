@@ -405,14 +405,13 @@ Status: todo
 - [ ] Entries made from a pending row carry their source (email or GCash text) and Activity shows it; manual entries show none
 - [ ] `pnpm lint`, `pnpm test` (DB tests 3 times) and `pnpm build` pass; additive migration on dev; the nine UX-laws questions answered in the plan and again before `/validate`
 
-## T-49: Account sender and Gmail connect
+## T-49: Account sender
 Status: todo
 - [ ] The account form has an optional "Sender" field (an email address), saved on the account
-- [ ] Settings has Connect Gmail (read-only Google permission) and shows "Connected as …" with Disconnect
-- [ ] The refresh token is stored encrypted, never in plain text in the database or logs; Disconnect deletes it
-- [ ] Google's current rules for how long a refresh token lasts for this app's status are read and written in the plan; if it expires within days, the fix is part of this task
+- [ ] No Google token, client id, client secret or encryption key exists in the app: no Gmail OAuth routes, Settings section or token table, and no `GOOGLE_GMAIL_*` or `GMAIL_TOKEN_KEY` names
+- [ ] The only migration is additive: `accounts.sender`; dev matches it
 - [ ] Unchanged: sign-in, RLS, every figure
-- [ ] `pnpm lint`, `pnpm test` and `pnpm build` pass; additive migration on dev; Google and encryption secrets only in Vercel env and `.env.local` for dev
+- [ ] `pnpm lint`, `pnpm test` and `pnpm build` pass
 
 ## T-50: Scan Gmail: now, nightly and backfill
 Status: todo

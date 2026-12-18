@@ -12,13 +12,14 @@ import { parseMoney, startingForBalance } from "@/lib/money";
 
 export type FormState = {
   ok?: boolean;
-  errors?: { name?: string; balance?: string };
-  values?: { name: string; balance: string; include: boolean; icon: string }; // refills the form after React resets it
+  errors?: { name?: string; sender?: string; balance?: string };
+  values?: { name: string; sender: string; balance: string; include: boolean; icon: string }; // refills the form after React resets it
 };
 
 const accountInput = z.object({
   id: z.uuid().optional(),
   name: z.string().trim().min(1, "Enter a name.").max(60, "Keep the name under 60 characters."),
+  sender: z.string().trim().toLowerCase().max(254, "That address is too long.").pipe(z.union([z.literal(""), z.email("Enter an email address like alerts@bank.com.")])).transform((value) => value || null),
   balance: z.string().transform((value, ctx) => {
     const centavos = parseMoney(value);
     if (centavos === null) ctx.addIssue({ code: "custom", message: "Enter an amount like 1,234.56 (no minus sign)." });
@@ -32,6 +33,7 @@ export async function saveAccount(_: FormState, formData: FormData): Promise<For
   // An unchecked checkbox isn't sent, so presence means included.
   const values = {
     name: String(formData.get("name") ?? ""),
+    sender: String(formData.get("sender") ?? ""),
     balance: String(formData.get("balance") ?? ""),
     include: formData.has("include"),
     icon: String(formData.get("icon") ?? ""),
@@ -39,18 +41,18 @@ export async function saveAccount(_: FormState, formData: FormData): Promise<For
   const parsed = accountInput.safeParse({ id: formData.get("id") || undefined, ...values });
   if (!parsed.success) {
     const { fieldErrors } = z.flattenError(parsed.error);
-    return { values, errors: { name: fieldErrors.name?.[0], balance: fieldErrors.balance?.[0] } };
+    return { values, errors: { name: fieldErrors.name?.[0], sender: fieldErrors.sender?.[0], balance: fieldErrors.balance?.[0] } };
   }
 
-  const { id, name, balance } = parsed.data;
+  const { id, name, sender, balance } = parsed.data;
   const includeInNetWorth = values.include;
   const icon = parseIcon(values.icon); // an unknown value is dropped, never stored
   await withUser(userId, async (tx) => {
-    if (!id) return tx.insert(accounts).values({ userId, name, startingBalance: balance, includeInNetWorth, icon });
+    if (!id) return tx.insert(accounts).values({ userId, name, startingBalance: balance, includeInNetWorth, icon, sender });
     const { accounts: rows, entries } = await loadBalances(tx, userId, { lock: true });
     const account = rows.find((row) => row.id === id);
     if (account) {
-      await tx.update(accounts).set({ name, startingBalance: startingForBalance(account, entries, balance), includeInNetWorth, icon })
+      await tx.update(accounts).set({ name, sender, startingBalance: startingForBalance(account, entries, balance), includeInNetWorth, icon })
         .where(and(eq(accounts.id, id), eq(accounts.userId, userId)));
     }
   });

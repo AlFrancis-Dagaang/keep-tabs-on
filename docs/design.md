@@ -50,6 +50,7 @@ Theme follows the system light/dark setting, with a manual toggle.
 - Sign-in pending: the Google button locks and says "Redirecting…" while it works (a failure re-enables it with one line); it is 48px tall.
 - Setup finish: after Finish the form turns into the clay hero with a check, "You're set up", the starting total and "N accounts · PHP", and one Done that goes to Overview. A failed Finish shows "Fix N things above to finish" beside the button and scrolls to the first error; on a phone Finish is pinned at the bottom and Remove is 44px.
 - Detail pages open with a 44px "← List" link (`components/back-link.tsx`). Settings' Currency Save says "Saving…" and then "Saved" until the choice changes again; the goal page's Mark done is a secondary button and its empty state links to Activity.
+- The account form has an optional Sender email field under Name (the address the bank mails come from).
 - Balances as cards: the account page shows its balance as a card above the history, desktop Accounts shows net worth as a card above the account cards (phones already have theirs), Budget's three totals shrink on phones, and Insights writes out the chosen month's Income and Spent under the chart.
 
 ## Dates, icons and wording
