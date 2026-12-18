@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
+import { BeforeAccount } from "@/components/before-account";
 import { useMoney } from "@/components/currency-provider";
 import { FormSheetContent, useBackToClose } from "@/components/form-sheet";
 import { PixelBar } from "@/components/pixel-bar";
@@ -13,14 +14,14 @@ import type { Goal } from "@/db/schema";
 import { progressBlocks, toInput } from "@/lib/money";
 import { deleteGoal, type FormState, saveGoal, setGoalDone } from "./actions";
 
-type EditableGoal = Pick<Goal, "id" | "name" | "target" | "deadline" | "setAsideBefore" | "note">;
+type EditableGoal = Pick<Goal, "id" | "name" | "target" | "deadline" | "setAsideBefore" | "setAsideBeforeAccountId" | "note">;
 
 export function GoalProgress({ name, saved, target }: { name: string; saved: number; target: number }) {
   const { money } = useMoney();
   return <PixelBar blocks={progressBlocks(saved, target)} label={`${name}: ${money(saved)} of ${money(target)} saved`} />;
 }
 
-export function GoalForm({ today, goal }: { today: string; goal?: EditableGoal }) {
+export function GoalForm({ accounts, today, goal }: { accounts: { id: string; name: string }[]; today: string; goal?: EditableGoal }) {
   const [open, setOpen] = useState(false);
   useBackToClose(open, setOpen);
   const title = goal ? "Edit goal" : "Create goal";
@@ -30,14 +31,14 @@ export function GoalForm({ today, goal }: { today: string; goal?: EditableGoal }
         {goal ? <Button variant="ghost" size="sm"><Pencil />Edit</Button> : <Button size="sm"><Plus />Create goal</Button>}
       </DialogTrigger>
       <FormSheetContent title={title} description="Something you&apos;re saving for. Fill it with transfers in Activity: pick this goal under For.">
-        <GoalFields today={today} goal={goal} onSaved={() => setOpen(false)} />
+        <GoalFields accounts={accounts} today={today} goal={goal} onSaved={() => setOpen(false)} />
       </FormSheetContent>
     </Dialog>
   );
 }
 
 // Lives inside DialogContent, which unmounts on close, so each open starts with a clean form.
-function GoalFields({ today, goal, onSaved }: { today: string; goal?: EditableGoal; onSaved: () => void }) {
+function GoalFields({ accounts, today, goal, onSaved }: { accounts: { id: string; name: string }[]; today: string; goal?: EditableGoal; onSaved: () => void }) {
   const { symbol } = useMoney();
   const [state, action, pending] = useActionState(saveGoal, {});
   useEffect(() => {
@@ -58,10 +59,12 @@ function GoalFields({ today, goal, onSaved }: { today: string; goal?: EditableGo
       <Field label="Deadline" name="deadline" state={state}>
         <Input id="deadline" name="deadline" type="date" defaultValue={values?.deadline ?? goal?.deadline ?? today} {...invalid(state, "deadline")} />
       </Field>
-      <Field label={`Already saved (${symbol})`} name="setAsideBefore" state={state}>
-        <Input id="setAsideBefore" name="setAsideBefore" inputMode="decimal" placeholder="0.00" className="tabular-nums"
-          defaultValue={values?.setAsideBefore ?? (goal?.setAsideBefore ? toInput(goal.setAsideBefore) : undefined)} {...invalid(state, "setAsideBefore")} />
-      </Field>
+      <BeforeAccount accounts={accounts} amount={values?.setAsideBefore ?? (goal?.setAsideBefore ? toInput(goal.setAsideBefore) : undefined)} accountId={values?.setAsideBeforeAccountId ?? goal?.setAsideBeforeAccountId}>
+        <Field label={`Already saved (${symbol})`} name="setAsideBefore" state={state}>
+          <Input id="setAsideBefore" name="setAsideBefore" inputMode="decimal" placeholder="0.00" className="tabular-nums"
+            defaultValue={values?.setAsideBefore ?? (goal?.setAsideBefore ? toInput(goal.setAsideBefore) : undefined)} {...invalid(state, "setAsideBefore")} />
+        </Field>
+      </BeforeAccount>
       <Field label="Note (optional)" name="note" state={state}>
         <Input id="note" name="note" defaultValue={values?.note ?? goal?.note ?? undefined} {...invalid(state, "note")} />
       </Field>

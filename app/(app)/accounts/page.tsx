@@ -8,6 +8,7 @@ import { loadBalances } from "@/lib/balances";
 import { withUser } from "@/lib/db";
 import { cardColor } from "@/lib/account-icons";
 import { netWorth } from "@/lib/money";
+import { loadSetAsideRows, totalsByAccount } from "@/lib/set-aside";
 
 import { AccountMenu } from "./account-menu";
 import { AccountForm } from "./account-form";
@@ -29,7 +30,10 @@ export default function AccountsPage() {
 async function AccountsTable() {
   const money = await getMoney();
   const userId = await getUserId();
-  const { accounts: rows } = await withUser(userId, (tx) => loadBalances(tx, userId));
+  const { rows, setAside } = await withUser(userId, async (tx) => ({
+    rows: (await loadBalances(tx, userId)).accounts,
+    setAside: totalsByAccount((await loadSetAsideRows(tx, userId)).rows),
+  }));
 
   if (rows.length === 0) {
     return (
@@ -71,6 +75,7 @@ async function AccountsTable() {
                 </div>
                 <div>
                   <div className="font-serif text-3xl font-medium tabular-nums">{money(account.balance)}</div>
+                  {setAside.get(account.id) && <div className="text-xs tabular-nums opacity-90">Set aside {money(setAside.get(account.id)!)} · Free to use {money(account.balance - setAside.get(account.id)!)}</div>}
                   {!account.includeInNetWorth && <div className="text-xs opacity-90">Not in net worth</div>}
                 </div>
               </div>

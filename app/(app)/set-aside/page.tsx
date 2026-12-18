@@ -4,8 +4,9 @@ import { LoadingBar } from "@/components/loading-bar";
 import { PageHeader } from "@/components/page-header";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getUserId } from "@/lib/auth/server";
+import { loadBalances } from "@/lib/balances";
 import { withUser } from "@/lib/db";
-import { loadSetAsideRows } from "@/lib/set-aside";
+import { groupByAccount, loadSetAsideRows } from "@/lib/set-aside";
 import { getMoney } from "@/lib/settings";
 
 const kinds = { bill: "Bill", debt: "Debt", installment: "Installment", goal: "Goal" };
@@ -24,7 +25,7 @@ export default function SetAsidePage() {
 async function SetAside() {
   const money = await getMoney();
   const userId = await getUserId();
-  const { rows, total } = await withUser(userId, (tx) => loadSetAsideRows(tx, userId));
+  const { rows, total, accounts } = await withUser(userId, async (tx) => ({ ...(await loadSetAsideRows(tx, userId)), accounts: (await loadBalances(tx, userId)).accounts }));
 
   if (rows.length === 0) {
     return (
@@ -46,30 +47,41 @@ async function SetAside() {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {rows.map((row) => (
-            <TableRow key={`${row.kind}:${row.id}`}>
-              {/* Desktop reads Kind, Item; a card's title is its first cell, so that cell shows the name with kind and "out of" under it below md. */}
-              <TableCell className="pl-4">
-                <span className="md:hidden">
-                  <span className="font-medium">{row.name}</span>
-                  <span className="block text-sm text-muted-foreground tabular-nums">{kinds[row.kind]} · out of {money(row.outOf)}</span>
-                </span>
-                <span className="max-md:hidden">{kinds[row.kind]}</span>
-              </TableCell>
-              <TableCell className="max-md:hidden">{row.name}</TableCell>
-              <TableCell data-card="end" className="text-right tabular-nums">{money(row.setAside)}</TableCell>
-              <TableCell className="text-right tabular-nums max-md:hidden">{money(row.outOf)}</TableCell>
-              <TableCell className="pr-4 text-right">
-                {row.ready ? (
-                  <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-primary-foreground">
-                    {row.full ? "Full" : "Ready to pay"}
+          {groupByAccount(rows, accounts).flatMap((group) => [
+            <TableRow key={`${group.accountId}:head`} className="bg-muted/40">
+              <TableCell colSpan={5} className="pl-4 font-semibold">{group.name}</TableCell>
+            </TableRow>,
+            ...group.items.map(({ row, amount }) => (
+              <TableRow key={`${group.accountId}:${row.kind}:${row.id}`}>
+                {/* Desktop reads Kind, Item; a card's title is its first cell, so that cell shows the name with kind and "out of" under it below md. */}
+                <TableCell className="pl-4">
+                  <span className="md:hidden">
+                    <span className="font-medium">{row.name}</span>
+                    <span className="block text-sm text-muted-foreground tabular-nums">{kinds[row.kind]} · out of {money(row.outOf)}</span>
                   </span>
-                ) : (
-                  <span className="text-sm whitespace-nowrap text-muted-foreground tabular-nums">{money(row.toGo)} to go</span>
-                )}
-              </TableCell>
-            </TableRow>
-          ))}
+                  <span className="max-md:hidden">{kinds[row.kind]}</span>
+                </TableCell>
+                <TableCell className="max-md:hidden">{row.name}</TableCell>
+                <TableCell data-card="end" className="text-right tabular-nums">{money(amount)}</TableCell>
+                <TableCell className="text-right tabular-nums max-md:hidden">{money(row.outOf)}</TableCell>
+                <TableCell className="pr-4 text-right">
+                  {row.ready ? (
+                    <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-primary-foreground">
+                      {row.full ? "Full" : "Ready to pay"}
+                    </span>
+                  ) : (
+                    <span className="text-sm whitespace-nowrap text-muted-foreground tabular-nums">{money(row.toGo)} to go</span>
+                  )}
+                </TableCell>
+              </TableRow>
+            )),
+            <TableRow key={`${group.accountId}:sub`}>
+              <TableCell colSpan={2} className="pl-4 text-muted-foreground">Subtotal</TableCell>
+              <TableCell className="text-right font-medium tabular-nums">{money(group.subtotal)}</TableCell>
+              <TableCell className="max-md:hidden" />
+              <TableCell className="max-md:hidden" />
+            </TableRow>,
+          ])}
         </TableBody>
         <TableFooter>
           <TableRow>

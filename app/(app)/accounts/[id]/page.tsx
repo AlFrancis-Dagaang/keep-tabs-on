@@ -14,7 +14,7 @@ import { accounts, categories, transactions } from "@/db/schema";
 import { EntryForm } from "../../activity/entry-form";
 import { getUserId } from "@/lib/auth/server";
 import { loadBalances } from "@/lib/balances";
-import { loadSetAsideItems } from "@/lib/set-aside";
+import { loadSetAsideItems, loadSetAsideRows, totalsByAccount } from "@/lib/set-aside";
 import { withUser } from "@/lib/db";
 import { accountHistory, isLinked, parseRange, setAsideOf } from "@/lib/money";
 import { getMoney } from "@/lib/settings";
@@ -38,11 +38,12 @@ async function AccountHistory({ params, searchParams }: { params: Promise<{ id: 
   const search = await searchParams;
   const { from, to } = parseRange(search.from, search.to);
   const userId = await getUserId();
-  const { account, rows, balances, choices, setAsideItems } = await withUser(userId, async (tx) => ({
+  const { account, rows, balances, choices, setAsideItems, setAside } = await withUser(userId, async (tx) => ({
     balances: await loadBalances(tx, userId),
     choices: await tx.select({ id: categories.id, name: categories.name, kind: categories.kind, icon: categories.icon })
       .from(categories).where(eq(categories.userId, userId)).orderBy(asc(categories.name)),
     setAsideItems: await loadSetAsideItems(tx, userId),
+    setAside: totalsByAccount((await loadSetAsideRows(tx, userId)).rows).get(id.data) ?? 0,
     account: (await tx.select({ id: accounts.id, name: accounts.name, startingBalance: accounts.startingBalance, icon: accounts.icon })
       .from(accounts).where(and(eq(accounts.id, id.data), eq(accounts.userId, userId))))[0],
     // shortcut: loads every entry of the account, add paging when one account passes a few thousand rows.
@@ -74,6 +75,12 @@ async function AccountHistory({ params, searchParams }: { params: Promise<{ id: 
       <div className="mb-4 rounded-xl border bg-surface px-4 py-4">
         <div className="text-sm text-muted-foreground">Balance</div>
         <div className="font-serif text-4xl font-medium tabular-nums">{money(current)}</div>
+        {setAside > 0 && (
+          <div className="mt-3 flex gap-6 border-t pt-3 text-sm tabular-nums">
+            <div><div className="text-muted-foreground">Set aside</div><div className="font-medium">{money(setAside)}</div></div>
+            <div><div className="text-muted-foreground">Free to use</div><div className="font-medium">{money(current - setAside)}</div></div>
+          </div>
+        )}
       </div>
       <DateFilter path={`/accounts/${account.id}`} today={today} min={rows[0]?.date ?? today} from={from} to={to} />
       {shown.length === 0 ? (

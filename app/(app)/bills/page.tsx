@@ -31,7 +31,7 @@ async function Bills() {
     balances: await loadBalances(tx, userId),
     rows: await tx
       .select({
-        id: bills.id, name: bills.name, amount: bills.amount, setAsideBefore: bills.setAsideBefore, nextDueDate: bills.nextDueDate, repeat: bills.repeat, note: bills.note,
+        id: bills.id, name: bills.name, amount: bills.amount, setAsideBefore: bills.setAsideBefore, setAsideBeforeAccountId: bills.setAsideBeforeAccountId, nextDueDate: bills.nextDueDate, repeat: bills.repeat, note: bills.note,
         paid: sum(transactions.amount).mapWith(Number), setAside: billSetAside,
       })
       .from(bills)
@@ -45,7 +45,7 @@ async function Bills() {
   return (
     <>
       <PageHeader title="Recurring bills" description="What's due, and what's paid this cycle.">
-        {balances.accounts.length > 0 && <BillForm today={today} />}
+        {balances.accounts.length > 0 && <BillForm accounts={balances.accounts} today={today} />}
       </PageHeader>
       {balances.accounts.length === 0 ? (
         <p className="rounded-xl border bg-surface p-6 text-muted-foreground">
@@ -91,7 +91,7 @@ async function Bills() {
                     </TableCell>
                     <TableCell data-card="actions" className="relative z-10 pr-4 text-right whitespace-nowrap">
                       <PayBill bill={{ id: row.id, name: row.name, left: row.amount - paid }} accounts={balances.accounts} today={today} />
-                      <RowActions items={[{ label: "Edit", node: <BillForm today={today} bill={row} /> }, { label: "Remove", node: <DeleteBill id={row.id} name={row.name} /> }]} />
+                      <RowActions items={[{ label: "Edit", node: <BillForm accounts={balances.accounts} today={today} bill={row} /> }, { label: "Remove", node: <DeleteBill id={row.id} name={row.name} /> }]} />
                     </TableCell>
                   </TableRow>
                 );

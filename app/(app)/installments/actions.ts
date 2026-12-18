@@ -10,9 +10,10 @@ import { loadBalances } from "@/lib/balances";
 import { type Tx, withUser } from "@/lib/db";
 import { savePhoto } from "@/lib/photo";
 import { formatDate, nextDueDate, parseMoney, progressBlocks } from "@/lib/money";
+import { ownAccountId } from "@/lib/set-aside";
 import { getMoney } from "@/lib/settings";
 
-const fields = ["id", "name", "monthlyAmount", "months", "paidBefore", "setAsideBefore", "nextDueDate", "note"] as const;
+const fields = ["id", "name", "monthlyAmount", "months", "paidBefore", "setAsideBefore", "setAsideBeforeAccountId", "nextDueDate", "note"] as const;
 const payFields = ["installmentId", "accountId", "date", "paidTo", "note"] as const;
 type Field = (typeof fields)[number] | (typeof payFields)[number];
 
@@ -34,6 +35,7 @@ const installmentInput = z.object({
   }),
   months: z.string().transform(whole).pipe(z.number("Enter 1 to 120 months.").min(1, "Enter 1 to 120 months.").max(120, "Enter 1 to 120 months.")),
   paidBefore: z.string().transform((value) => (value.trim() ? whole(value) : 0)).pipe(z.number("Enter a whole number of months, or leave it blank.")),
+  setAsideBeforeAccountId: z.string(),
   setAsideBefore: z.string().transform((value, ctx) => {
     const centavos = value.trim() ? parseMoney(value) : 0;
     if (centavos === null) ctx.addIssue({ code: "custom", message: "Enter an amount like 1,234.56, or leave it blank." });
@@ -68,8 +70,9 @@ export async function saveInstallment(_: FormState, formData: FormData): Promise
   const { id, ...installment } = parsed.data;
   const row = { ...installment, dueDay: Number(installment.nextDueDate.slice(8)) };
   const errors = await withUser(userId, async (tx): Promise<FormState["errors"]> => {
+    const saved = { ...row, setAsideBeforeAccountId: await ownAccountId(tx, userId, row.setAsideBeforeAccountId) };
     if (!id) {
-      await tx.insert(installments).values({ userId, ...row });
+      await tx.insert(installments).values({ userId, ...saved });
       return;
     }
     const own = and(eq(installments.id, id), eq(installments.userId, userId));
@@ -78,7 +81,7 @@ export async function saveInstallment(_: FormState, formData: FormData): Promise
     const paid = row.paidBefore + (await recordedPayments(tx, current.id));
     if (paid >= row.months) return { months: `Already paid ${paid} months. Enter more than that.` };
     // Restamped only when the amount changes, so an edit after a payment can't revive an old one.
-    await tx.update(installments).set({ ...row, ...(row.setAsideBefore !== current.setAsideBefore && { setAsideBeforeAt: sql`now()` }) }).where(own);
+    await tx.update(installments).set({ ...saved, ...(row.setAsideBefore !== current.setAsideBefore && { setAsideBeforeAt: sql`now()` }) }).where(own);
   });
   if (errors) return { values, errors };
   refresh();

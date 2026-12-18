@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { FormSheetContent, useBackToClose } from "@/components/form-sheet";
+import { BeforeAccount } from "@/components/before-account";
 import { useMoney } from "@/components/currency-provider";
 import { type Paid, PaidScreen } from "@/components/finished-screen";
 import { Banknote, Pencil, Plus, Trash2 } from "lucide-react";
@@ -16,9 +17,9 @@ import { toInput } from "@/lib/money";
 import { deleteInstallment, type FormState, payInstallment, saveInstallment } from "./actions";
 
 type Accounts = { id: string; name: string; balance: number }[];
-type EditableInstallment = Pick<Installment, "id" | "name" | "monthlyAmount" | "months" | "paidBefore" | "setAsideBefore" | "nextDueDate" | "note">;
+type EditableInstallment = Pick<Installment, "id" | "name" | "monthlyAmount" | "months" | "paidBefore" | "setAsideBefore" | "setAsideBeforeAccountId" | "nextDueDate" | "note">;
 
-export function InstallmentForm({ today, installment }: { today: string; installment?: EditableInstallment }) {
+export function InstallmentForm({ accounts, today, installment }: { accounts: { id: string; name: string }[]; today: string; installment?: EditableInstallment }) {
   const [open, setOpen] = useState(false);
   useBackToClose(open, setOpen);
   return (
@@ -27,14 +28,14 @@ export function InstallmentForm({ today, installment }: { today: string; install
         {installment ? <Button variant="ghost" size="sm"><Pencil />Edit</Button> : <Button size="sm"><Plus />Add installment</Button>}
       </DialogTrigger>
       <FormSheetContent title={installment ? "Edit installment" : "Add installment"} description="A purchase paid in equal monthly payments. You can change the due date anytime.">
-        <Fields today={today} installment={installment} onSaved={() => setOpen(false)} />
+        <Fields accounts={accounts} today={today} installment={installment} onSaved={() => setOpen(false)} />
       </FormSheetContent>
     </Dialog>
   );
 }
 
 // Lives inside DialogContent, which unmounts on close, so each open starts with a clean form.
-function Fields({ today, installment, onSaved }: { today: string; installment?: EditableInstallment; onSaved: () => void }) {
+function Fields({ accounts, today, installment, onSaved }: { accounts: { id: string; name: string }[]; today: string; installment?: EditableInstallment; onSaved: () => void }) {
   const { money, symbol } = useMoney();
   const [state, action, pending] = useActionState(saveInstallment, {});
   useEffect(() => {
@@ -61,10 +62,12 @@ function Fields({ today, installment, onSaved }: { today: string; installment?: 
         <Input id="paidBefore" name="paidBefore" inputMode="numeric" placeholder="0" className="tabular-nums"
           defaultValue={values?.paidBefore ?? (installment?.paidBefore ? installment.paidBefore : undefined)} {...invalid(state, "paidBefore")} />
       </Field>
-      <Field label={`Set aside before tracking (${symbol})`} name="setAsideBefore" state={state}>
-        <Input id="setAsideBefore" name="setAsideBefore" inputMode="decimal" placeholder="0.00" className="tabular-nums"
-          defaultValue={values?.setAsideBefore ?? (installment?.setAsideBefore ? toInput(installment.setAsideBefore) : undefined)} {...invalid(state, "setAsideBefore")} />
-      </Field>
+      <BeforeAccount accounts={accounts} amount={values?.setAsideBefore ?? (installment?.setAsideBefore ? toInput(installment.setAsideBefore) : undefined)} accountId={values?.setAsideBeforeAccountId ?? installment?.setAsideBeforeAccountId}>
+        <Field label={`Set aside before tracking (${symbol})`} name="setAsideBefore" state={state}>
+          <Input id="setAsideBefore" name="setAsideBefore" inputMode="decimal" placeholder="0.00" className="tabular-nums"
+            defaultValue={values?.setAsideBefore ?? (installment?.setAsideBefore ? toInput(installment.setAsideBefore) : undefined)} {...invalid(state, "setAsideBefore")} />
+        </Field>
+      </BeforeAccount>
       <Field label="Next due date" name="nextDueDate" state={state}>
         <Input id="nextDueDate" name="nextDueDate" type="date" defaultValue={values?.nextDueDate ?? installment?.nextDueDate ?? today} {...invalid(state, "nextDueDate")} />
       </Field>

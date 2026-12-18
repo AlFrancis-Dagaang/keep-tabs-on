@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
+import { BeforeAccount } from "@/components/before-account";
 import { useMoney } from "@/components/currency-provider";
 import { FormSheetContent, useBackToClose } from "@/components/form-sheet";
 import { type Paid, PaidScreen } from "@/components/finished-screen";
@@ -17,7 +18,7 @@ import { directionLabels, progressBlocks, toInput } from "@/lib/money";
 import { deleteDebt, type FormState, payDebt, saveDebt } from "./actions";
 
 type Accounts = { id: string; name: string; balance: number }[];
-type EditableDebt = Pick<Debt, "id" | "name" | "direction" | "total" | "deadline" | "paidBefore" | "setAsideBefore" | "note">;
+type EditableDebt = Pick<Debt, "id" | "name" | "direction" | "total" | "deadline" | "paidBefore" | "setAsideBefore" | "setAsideBeforeAccountId" | "note">;
 
 export function DebtProgress({ id, name, paid, total, direction }: { id: string; name: string; paid: number; total: number; direction: Debt["direction"] }) {
   const { money } = useMoney();
@@ -26,7 +27,7 @@ export function DebtProgress({ id, name, paid, total, direction }: { id: string;
 }
 
 // locked: the debt has payments or receipts, so its direction can't change.
-export function DebtForm({ today, debt, locked = false }: { today: string; debt?: EditableDebt; locked?: boolean }) {
+export function DebtForm({ accounts, today, debt, locked = false }: { accounts: { id: string; name: string }[]; today: string; debt?: EditableDebt; locked?: boolean }) {
   const [open, setOpen] = useState(false);
   useBackToClose(open, setOpen);
   const title = debt ? "Edit debt" : "Add debt";
@@ -36,14 +37,14 @@ export function DebtForm({ today, debt, locked = false }: { today: string; debt?
         {debt ? <Button variant="ghost" size="sm"><Pencil />Edit</Button> : <Button size="sm"><Plus />Add debt</Button>}
       </DialogTrigger>
       <FormSheetContent title={title} description="Money you owe (a credit card, a loan) or money owed to you.">
-        <DebtFields today={today} debt={debt} locked={locked} onSaved={() => setOpen(false)} />
+        <DebtFields accounts={accounts} today={today} debt={debt} locked={locked} onSaved={() => setOpen(false)} />
       </FormSheetContent>
     </Dialog>
   );
 }
 
 // Lives inside DialogContent, which unmounts on close, so each open starts with a clean form.
-function DebtFields({ today, debt, locked, onSaved }: { today: string; debt?: EditableDebt; locked: boolean; onSaved: () => void }) {
+function DebtFields({ accounts, today, debt, locked, onSaved }: { accounts: { id: string; name: string }[]; today: string; debt?: EditableDebt; locked: boolean; onSaved: () => void }) {
   const { symbol } = useMoney();
   const [state, action, pending] = useActionState(saveDebt, {});
   useEffect(() => {
@@ -84,10 +85,12 @@ function DebtFields({ today, debt, locked, onSaved }: { today: string; debt?: Ed
         <Input id="paidBefore" name="paidBefore" inputMode="decimal" placeholder="0.00" className="tabular-nums"
           defaultValue={values?.paidBefore ?? (debt?.paidBefore ? toInput(debt.paidBefore) : undefined)} {...invalid(state, "paidBefore")} />
       </Field>
-      <Field label={`Set aside before tracking (${symbol})`} name="setAsideBefore" state={state}>
-        <Input id="setAsideBefore" name="setAsideBefore" inputMode="decimal" placeholder="0.00" className="tabular-nums"
-          defaultValue={values?.setAsideBefore ?? (debt?.setAsideBefore ? toInput(debt.setAsideBefore) : undefined)} {...invalid(state, "setAsideBefore")} />
-      </Field>
+      <BeforeAccount accounts={accounts} amount={values?.setAsideBefore ?? (debt?.setAsideBefore ? toInput(debt.setAsideBefore) : undefined)} accountId={values?.setAsideBeforeAccountId ?? debt?.setAsideBeforeAccountId}>
+        <Field label={`Set aside before tracking (${symbol})`} name="setAsideBefore" state={state}>
+          <Input id="setAsideBefore" name="setAsideBefore" inputMode="decimal" placeholder="0.00" className="tabular-nums"
+            defaultValue={values?.setAsideBefore ?? (debt?.setAsideBefore ? toInput(debt.setAsideBefore) : undefined)} {...invalid(state, "setAsideBefore")} />
+        </Field>
+      </BeforeAccount>
       <Field label="Note (optional)" name="note" state={state}>
         <Input id="note" name="note" defaultValue={values?.note ?? debt?.note ?? undefined} {...invalid(state, "note")} />
       </Field>

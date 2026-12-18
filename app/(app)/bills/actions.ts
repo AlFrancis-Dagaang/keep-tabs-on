@@ -10,9 +10,10 @@ import { loadBalances } from "@/lib/balances";
 import { type Tx, withUser } from "@/lib/db";
 import { savePhoto } from "@/lib/photo";
 import { formatDate, nextDueDate, parseMoney, progressBlocks } from "@/lib/money";
+import { ownAccountId } from "@/lib/set-aside";
 import { getMoney } from "@/lib/settings";
 
-const billFields = ["id", "name", "amount", "setAsideBefore", "nextDueDate", "repeat", "note"] as const;
+const billFields = ["id", "name", "amount", "setAsideBefore", "setAsideBeforeAccountId", "nextDueDate", "repeat", "note"] as const;
 const payFields = ["billId", "accountId", "amount", "date", "paidTo", "note"] as const;
 type Field = (typeof billFields)[number] | (typeof payFields)[number];
 
@@ -33,6 +34,7 @@ const billInput = z.object({
   id: z.union([z.literal(""), z.uuid()]),
   name: z.string().trim().min(1, "Give the bill a name.").max(60, "Keep the name under 60 characters."),
   amount,
+  setAsideBeforeAccountId: z.string(),
   setAsideBefore: z.string().transform((value, ctx) => {
     const centavos = value.trim() ? parseMoney(value) : 0;
     if (centavos === null) ctx.addIssue({ code: "custom", message: "Enter an amount like 1,234.56, or leave it blank." });
@@ -72,8 +74,9 @@ export async function saveBill(_: FormState, formData: FormData): Promise<FormSt
   const { id, ...bill } = parsed.data;
   const row = { ...bill, dueDay: Number(bill.nextDueDate.slice(8)) };
   const errors = await withUser(userId, async (tx): Promise<FormState["errors"]> => {
+    const saved = { ...row, setAsideBeforeAccountId: await ownAccountId(tx, userId, row.setAsideBeforeAccountId) };
     if (!id) {
-      await tx.insert(bills).values({ userId, ...row });
+      await tx.insert(bills).values({ userId, ...saved });
       return;
     }
     const own = and(eq(bills.id, id), eq(bills.userId, userId));
@@ -83,7 +86,7 @@ export async function saveBill(_: FormState, formData: FormData): Promise<FormSt
     const paid = await paidThisCycle(tx, current.id);
     if (row.amount <= paid) return { amount: `Already paid ${money(paid)} this cycle. Enter more than that.` };
     // Restamped only when the amount changes, so an edit after a roll can't revive an old one.
-    await tx.update(bills).set({ ...row, ...(row.setAsideBefore !== current.setAsideBefore && { setAsideBeforeAt: sql`now()` }) }).where(own);
+    await tx.update(bills).set({ ...saved, ...(row.setAsideBefore !== current.setAsideBefore && { setAsideBeforeAt: sql`now()` }) }).where(own);
   });
   if (errors) return { values, errors };
   refresh();

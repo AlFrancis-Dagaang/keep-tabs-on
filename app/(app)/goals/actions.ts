@@ -7,8 +7,9 @@ import { goals } from "@/db/schema";
 import { getUserId } from "@/lib/auth/server";
 import { withUser } from "@/lib/db";
 import { parseMoney } from "@/lib/money";
+import { ownAccountId } from "@/lib/set-aside";
 
-const goalFields = ["id", "name", "target", "deadline", "setAsideBefore", "note"] as const;
+const goalFields = ["id", "name", "target", "deadline", "setAsideBefore", "setAsideBeforeAccountId", "note"] as const;
 type Field = (typeof goalFields)[number];
 
 export type FormState = {
@@ -27,6 +28,7 @@ const goalInput = z.object({
   name: z.string().trim().min(1, "Give the goal a name.").max(60, "Keep the name under 60 characters."),
   target: amount,
   deadline: z.iso.date("Pick a deadline."),
+  setAsideBeforeAccountId: z.string(),
   setAsideBefore: z.string().transform((value, ctx) => {
     const centavos = value.trim() ? parseMoney(value) : 0;
     if (centavos === null) ctx.addIssue({ code: "custom", message: "Enter an amount like 1,234.56, or leave it blank." });
@@ -55,8 +57,9 @@ export async function saveGoal(_: FormState, formData: FormData): Promise<FormSt
     const own = and(eq(goals.id, id), eq(goals.userId, userId));
     const [current] = id ? await tx.select({ id: goals.id }).from(goals).where(own).for("update") : [];
     if (id && !current) return { name: "This goal is gone. Close and refresh." };
-    if (current) await tx.update(goals).set(goal).where(own);
-    else await tx.insert(goals).values({ userId, ...goal });
+    const saved = { ...goal, setAsideBeforeAccountId: await ownAccountId(tx, userId, goal.setAsideBeforeAccountId) };
+    if (current) await tx.update(goals).set(saved).where(own);
+    else await tx.insert(goals).values({ userId, ...saved });
   });
   if (errors) return { values, errors };
   refresh();

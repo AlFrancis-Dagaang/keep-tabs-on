@@ -148,6 +148,13 @@
       "when": 1797568655085,
       "tag": "0020_numerous_crusher_hogan",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797570510317,
+      "tag": "0021_empty_captain_america",
+      "breakpoints": true
     }
   ]
 }

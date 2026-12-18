@@ -64,6 +64,7 @@ export const bills = pgTable(
     cycleStart: timestamp("cycle_start", { withTimezone: true }).notNull().defaultNow(), // payments after this count toward this cycle
     setAsideBefore: bigint("set_aside_before", { mode: "number" }).notNull().default(0), // centavos set aside before tracking; counts until the cycle rolls past set_aside_before_at
     setAsideBeforeAt: timestamp("set_aside_before_at", { withTimezone: true }).notNull().defaultNow(), // when that amount was last changed
+    setAsideBeforeAccountId: uuid("set_aside_before_account_id").references(() => accounts.id, { onDelete: "set null" }), // the account that amount sits in; null shows as "Not assigned"
     note: text(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -90,6 +91,7 @@ export const installments = pgTable(
     accountId: uuid("account_id").references(() => accounts.id, { onDelete: "restrict" }), // unused: each payment picks its From account
     setAsideBefore: bigint("set_aside_before", { mode: "number" }).notNull().default(0), // centavos set aside before tracking; counts until a payment after set_aside_before_at
     setAsideBeforeAt: timestamp("set_aside_before_at", { withTimezone: true }).notNull().defaultNow(), // when that amount was last changed
+    setAsideBeforeAccountId: uuid("set_aside_before_account_id").references(() => accounts.id, { onDelete: "set null" }), // the account that amount sits in; null shows as "Not assigned"
     note: text(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -114,6 +116,7 @@ export const debts = pgTable(
     deadline: date({ mode: "string" }).notNull(),
     paidBefore: bigint("paid_before", { mode: "number" }).notNull().default(0), // centavos paid (or received) before tracking started
     setAsideBefore: bigint("set_aside_before", { mode: "number" }).notNull().default(0), // centavos set aside before tracking started
+    setAsideBeforeAccountId: uuid("set_aside_before_account_id").references(() => accounts.id, { onDelete: "set null" }), // the account that amount sits in; null shows as "Not assigned"
     note: text(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -137,6 +140,7 @@ export const goals = pgTable(
     accountId: uuid("account_id").references(() => accounts.id, { onDelete: "restrict" }), // unused: a goal is a jar, not an account
     savedBefore: bigint("saved_before", { mode: "number" }).notNull().default(0), // unused: folded into set_aside_before
     setAsideBefore: bigint("set_aside_before", { mode: "number" }).notNull().default(0), // centavos set aside before tracking started
+    setAsideBeforeAccountId: uuid("set_aside_before_account_id").references(() => accounts.id, { onDelete: "set null" }), // the account that amount sits in; null shows as "Not assigned"
     note: text(),
     doneAt: timestamp("done_at", { withTimezone: true }), // set by Mark done, cleared by Reopen; only hides the goal from Set aside and Overview
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

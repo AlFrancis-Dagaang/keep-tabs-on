@@ -31,7 +31,7 @@ async function Debts() {
     balances: await loadBalances(tx, userId),
     rows: await tx
       .select({
-        id: debts.id, name: debts.name, direction: debts.direction, total: debts.total, deadline: debts.deadline, paidBefore: debts.paidBefore, setAsideBefore: debts.setAsideBefore, note: debts.note,
+        id: debts.id, name: debts.name, direction: debts.direction, total: debts.total, deadline: debts.deadline, paidBefore: debts.paidBefore, setAsideBefore: debts.setAsideBefore, setAsideBeforeAccountId: debts.setAsideBeforeAccountId, note: debts.note,
         paid: sql<number>`${debts.paidBefore} + coalesce(sum(${transactions.amount}), 0)`.mapWith(Number), setAside: debtSetAside,
       })
       .from(debts)
@@ -45,7 +45,7 @@ async function Debts() {
   return (
     <>
       <PageHeader title="Debts" description="What you owe, what you're owed, and how much is left.">
-        {balances.accounts.length > 0 && <DebtForm today={today} />}
+        {balances.accounts.length > 0 && <DebtForm accounts={balances.accounts} today={today} />}
       </PageHeader>
       {balances.accounts.length === 0 ? (
         <p className="rounded-xl border bg-surface p-6 text-muted-foreground">
@@ -84,7 +84,7 @@ async function Debts() {
                   </TableCell>
                   <TableCell data-card="actions" className="relative z-10 pr-4 text-right whitespace-nowrap">
                     <PayDebt debt={{ id: row.id, name: row.name, left: row.total - row.paid, direction: row.direction }} accounts={balances.accounts} today={today} />
-                    <RowActions items={[{ label: "Edit", node: <DebtForm today={today} debt={row} locked={row.paid > row.paidBefore} /> }, { label: "Remove", node: <DeleteDebt id={row.id} name={row.name} /> }]} />
+                    <RowActions items={[{ label: "Edit", node: <DebtForm accounts={balances.accounts} today={today} debt={row} locked={row.paid > row.paidBefore} /> }, { label: "Remove", node: <DeleteDebt id={row.id} name={row.name} /> }]} />
                   </TableCell>
                 </TableRow>
               ))}

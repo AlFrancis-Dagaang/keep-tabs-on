@@ -33,7 +33,7 @@ async function Installments() {
     rows: await tx
       .select({
         id: installments.id, name: installments.name, monthlyAmount: installments.monthlyAmount, months: installments.months,
-        paidBefore: installments.paidBefore, setAsideBefore: installments.setAsideBefore, nextDueDate: installments.nextDueDate, note: installments.note,
+        paidBefore: installments.paidBefore, setAsideBefore: installments.setAsideBefore, setAsideBeforeAccountId: installments.setAsideBeforeAccountId, nextDueDate: installments.nextDueDate, note: installments.note,
         paid: sql<number>`${installments.paidBefore} + ${count(transactions.id)}`.mapWith(Number), setAside: installmentSetAside,
       })
       .from(installments)
@@ -47,7 +47,7 @@ async function Installments() {
   return (
     <>
       <PageHeader title="Installments" description="Purchases you pay off month by month.">
-        {balances.accounts.length > 0 && <InstallmentForm today={today} />}
+        {balances.accounts.length > 0 && <InstallmentForm accounts={balances.accounts} today={today} />}
       </PageHeader>
       {balances.accounts.length === 0 ? (
         <p className="rounded-xl border bg-surface p-6 text-muted-foreground">
@@ -95,7 +95,7 @@ async function Installments() {
                     </TableCell>
                     <TableCell data-card="actions" className="relative z-10 pr-4 text-right whitespace-nowrap">
                       <PayInstallment installment={row} accounts={balances.accounts} today={today} finished={finished} />
-                      <RowActions items={[{ label: "Edit", node: <InstallmentForm today={today} installment={row} /> }, { label: "Remove", node: <DeleteInstallment id={row.id} name={row.name} /> }]} />
+                      <RowActions items={[{ label: "Edit", node: <InstallmentForm accounts={balances.accounts} today={today} installment={row} /> }, { label: "Remove", node: <DeleteInstallment id={row.id} name={row.name} /> }]} />
                     </TableCell>
                   </TableRow>
                 );

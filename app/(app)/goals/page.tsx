@@ -5,7 +5,7 @@ import { LoadingBar } from "@/components/loading-bar";
 import { PageHeader } from "@/components/page-header";
 import { RowActions } from "@/components/row-actions";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { goals } from "@/db/schema";
+import { accounts, goals } from "@/db/schema";
 import { getUserId } from "@/lib/auth/server";
 import { goalSetAside } from "@/lib/set-aside";
 import { withUser } from "@/lib/db";
@@ -25,20 +25,23 @@ export default function GoalsPage() {
 async function Goals() {
   const money = await getMoney();
   const userId = await getUserId();
-  const rows = await withUser(userId, (tx) => tx
+  const { rows, accounts: accountList } = await withUser(userId, async (tx) => ({
+    accounts: await tx.select({ id: accounts.id, name: accounts.name }).from(accounts).where(eq(accounts.userId, userId)).orderBy(asc(accounts.createdAt)),
+    rows: await tx
     .select({
       id: goals.id, name: goals.name, target: goals.target, deadline: goals.deadline,
-      setAsideBefore: goals.setAsideBefore, note: goals.note, doneAt: goals.doneAt, saved: goalSetAside,
+      setAsideBefore: goals.setAsideBefore, setAsideBeforeAccountId: goals.setAsideBeforeAccountId, note: goals.note, doneAt: goals.doneAt, saved: goalSetAside,
     })
     .from(goals)
     .where(eq(goals.userId, userId))
-    .orderBy(sql`${goals.doneAt} is not null`, asc(goals.deadline), asc(goals.createdAt)));
+    .orderBy(sql`${goals.doneAt} is not null`, asc(goals.deadline), asc(goals.createdAt)),
+  }));
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
 
   return (
     <>
       <PageHeader title="Goals" description="What you're saving for.">
-        <GoalForm today={today} />
+        <GoalForm accounts={accountList} today={today} />
       </PageHeader>
       {rows.length === 0 ? (
         <p className="rounded-xl border bg-surface p-6 text-muted-foreground">No goals yet. Create one: an emergency fund, a trip, a new phone.</p>
@@ -70,7 +73,7 @@ async function Goals() {
                     </div>
                   </TableCell>
                   <TableCell data-card="actions" className="relative z-10 pr-4 text-right whitespace-nowrap">
-                    <RowActions items={[{ label: "Done", node: <MarkDone id={row.id} done={!!row.doneAt} /> }, { label: "Edit", node: <GoalForm today={today} goal={row} /> }, { label: "Remove", node: <DeleteGoal id={row.id} name={row.name} /> }]} />
+                    <RowActions items={[{ label: "Done", node: <MarkDone id={row.id} done={!!row.doneAt} /> }, { label: "Edit", node: <GoalForm accounts={accountList} today={today} goal={row} /> }, { label: "Remove", node: <DeleteGoal id={row.id} name={row.name} /> }]} />
                   </TableCell>
                 </TableRow>
               ))}

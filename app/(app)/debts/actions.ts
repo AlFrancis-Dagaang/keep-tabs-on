@@ -10,9 +10,10 @@ import { loadBalances } from "@/lib/balances";
 import { type Tx, withUser } from "@/lib/db";
 import { savePhoto } from "@/lib/photo";
 import { formatDate, parseMoney, progressBlocks } from "@/lib/money";
+import { ownAccountId } from "@/lib/set-aside";
 import { getMoney } from "@/lib/settings";
 
-const debtFields = ["id", "name", "direction", "total", "deadline", "paidBefore", "setAsideBefore", "note"] as const;
+const debtFields = ["id", "name", "direction", "total", "deadline", "paidBefore", "setAsideBefore", "setAsideBeforeAccountId", "note"] as const;
 const payFields = ["debtId", "accountId", "amount", "date", "paidTo", "note"] as const;
 type Field = (typeof debtFields)[number] | (typeof payFields)[number];
 
@@ -40,6 +41,7 @@ const debtInput = z.object({
     if (centavos === null) ctx.addIssue({ code: "custom", message: "Enter an amount like 1,234.56, or leave it blank." });
     return centavos ?? z.NEVER;
   }),
+  setAsideBeforeAccountId: z.string(),
   setAsideBefore: z.string().transform((value, ctx) => {
     const centavos = value.trim() ? parseMoney(value) : 0;
     if (centavos === null) ctx.addIssue({ code: "custom", message: "Enter an amount like 1,234.56, or leave it blank." });
@@ -82,8 +84,9 @@ export async function saveDebt(_: FormState, formData: FormData): Promise<FormSt
     }
     const paid = debt.paidBefore + payments;
     if (paid > debt.total) return { total: `Already ${debt.direction === "owed" ? "received" : "paid"} ${money(paid)}. Enter at least that.` };
-    if (current) await tx.update(debts).set(debt).where(own);
-    else await tx.insert(debts).values({ userId, ...debt });
+    const saved = { ...debt, setAsideBeforeAccountId: await ownAccountId(tx, userId, debt.setAsideBeforeAccountId) };
+    if (current) await tx.update(debts).set(saved).where(own);
+    else await tx.insert(debts).values({ userId, ...saved });
   });
   if (errors) return { values, errors };
   refresh();

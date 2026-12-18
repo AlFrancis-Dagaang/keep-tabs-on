@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
+import { BeforeAccount } from "@/components/before-account";
 import { useMoney } from "@/components/currency-provider";
 import { FormSheetContent, useBackToClose } from "@/components/form-sheet";
 import { type Paid, PaidScreen } from "@/components/finished-screen";
@@ -17,7 +18,7 @@ import { progressBlocks, repeatLabels, toInput } from "@/lib/money";
 import { deleteBill, type FormState, payBill, saveBill } from "./actions";
 
 type Accounts = { id: string; name: string; balance: number }[];
-type EditableBill = Pick<Bill, "id" | "name" | "amount" | "setAsideBefore" | "nextDueDate" | "repeat" | "note">;
+type EditableBill = Pick<Bill, "id" | "name" | "amount" | "setAsideBefore" | "setAsideBeforeAccountId" | "nextDueDate" | "repeat" | "note">;
 
 export function BillProgress({ id, name, paid, amount }: { id: string; name: string; paid: number; amount: number }) {
   const { money } = useMoney();
@@ -28,7 +29,7 @@ export function BillProgress({ id, name, paid, amount }: { id: string; name: str
     : <PixelBar key="cycle" blocks={progressBlocks(paid, amount)} label={`${name}: ${money(paid)} of ${money(amount)} paid this cycle`} />;
 }
 
-export function BillForm({ today, bill }: { today: string; bill?: EditableBill }) {
+export function BillForm({ accounts, today, bill }: { accounts: { id: string; name: string }[]; today: string; bill?: EditableBill }) {
   const [open, setOpen] = useState(false);
   useBackToClose(open, setOpen);
   const title = bill ? "Edit bill" : "Add bill";
@@ -38,14 +39,14 @@ export function BillForm({ today, bill }: { today: string; bill?: EditableBill }
         {bill ? <Button variant="ghost" size="sm"><Pencil />Edit</Button> : <Button size="sm"><Plus />Add bill</Button>}
       </DialogTrigger>
       <FormSheetContent title={title} description="A bill that repeats. You can change the due date anytime.">
-        <BillFields today={today} bill={bill} onSaved={() => setOpen(false)} />
+        <BillFields accounts={accounts} today={today} bill={bill} onSaved={() => setOpen(false)} />
       </FormSheetContent>
     </Dialog>
   );
 }
 
 // Lives inside DialogContent, which unmounts on close, so each open starts with a clean form.
-function BillFields({ today, bill, onSaved }: { today: string; bill?: EditableBill; onSaved: () => void }) {
+function BillFields({ accounts, today, bill, onSaved }: { accounts: { id: string; name: string }[]; today: string; bill?: EditableBill; onSaved: () => void }) {
   const { symbol } = useMoney();
   const [state, action, pending] = useActionState(saveBill, {});
   useEffect(() => {
@@ -64,10 +65,12 @@ function BillFields({ today, bill, onSaved }: { today: string; bill?: EditableBi
         <Input id="amount" name="amount" inputMode="decimal" placeholder="0.00" className="tabular-nums"
           defaultValue={values?.amount ?? (bill && toInput(bill.amount))} {...invalid(state, "amount")} />
       </Field>
-      <Field label={`Set aside before tracking (${symbol})`} name="setAsideBefore" state={state}>
-        <Input id="setAsideBefore" name="setAsideBefore" inputMode="decimal" placeholder="0.00" className="tabular-nums"
-          defaultValue={values?.setAsideBefore ?? (bill?.setAsideBefore ? toInput(bill.setAsideBefore) : undefined)} {...invalid(state, "setAsideBefore")} />
-      </Field>
+      <BeforeAccount accounts={accounts} amount={values?.setAsideBefore ?? (bill?.setAsideBefore ? toInput(bill.setAsideBefore) : undefined)} accountId={values?.setAsideBeforeAccountId ?? bill?.setAsideBeforeAccountId}>
+        <Field label={`Set aside before tracking (${symbol})`} name="setAsideBefore" state={state}>
+          <Input id="setAsideBefore" name="setAsideBefore" inputMode="decimal" placeholder="0.00" className="tabular-nums"
+            defaultValue={values?.setAsideBefore ?? (bill?.setAsideBefore ? toInput(bill.setAsideBefore) : undefined)} {...invalid(state, "setAsideBefore")} />
+        </Field>
+      </BeforeAccount>
       <Field label="Next due date" name="nextDueDate" state={state}>
         <Input id="nextDueDate" name="nextDueDate" type="date" defaultValue={values?.nextDueDate ?? bill?.nextDueDate ?? today} {...invalid(state, "nextDueDate")} />
       </Field>

@@ -4,7 +4,7 @@ import { and, eq, gt, sql, sum } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { accounts, bills, debts, goals, installments, transactions } from "../db/schema";
 import { withUser } from "./db";
-import { billSetAside, debtSetAside, goalSetAside, installmentSetAside, loadSetAsideRows } from "./set-aside";
+import { billSetAside, debtSetAside, goalSetAside, groupByAccount, installmentSetAside, loadSetAsideRows, reduceParts, totalsByAccount } from "./set-aside";
 
 vi.mock("@/lib/auth/server", () => ({ getUserId: async () => currentUser }));
 vi.mock("@/lib/settings", () => ({ getMoney: async () => String }));
@@ -98,6 +98,31 @@ describe.skipIf(!process.env.DATABASE_URL)("set aside", () => {
       const [d] = await withUser(userId, (tx) => tx.select({ setAside: debtSetAside }).from(debts).where(eq(debts.id, debt.id)));
       const [g] = await withUser(userId, (tx) => tx.select({ setAside: goalSetAside }).from(goals).where(eq(goals.id, goal.id)));
       expect([d.setAside, g.setAside]).toEqual([500_000, 400_000]);
+    } finally {
+      await cleanup(userId);
+    }
+  });
+
+  it("splits an item's set-aside by the account it went to, and the parts always add up to its figure", async () => {
+    const userId = randomUUID();
+    const s = await setup(userId);
+    try {
+      const other = (await withUser(userId, (tx) => tx.insert(accounts).values({ userId, name: "Other" }).returning()))[0];
+      const [debt] = await withUser(userId, (tx) => tx.insert(debts).values({ userId, name: "Loan", total: 900_000, setAsideBefore: 20_000, deadline: "2027-01-01" }).returning());
+      await withUser(userId, (tx) => tx.update(bills).set({ setAsideBefore: 50_000, setAsideBeforeAccountId: other.id }).where(eq(bills.id, s.bill.id)));
+      await withUser(userId, (tx) =>
+        tx.insert(transactions).values([
+          transfer(userId, s.from.id, s.holding.id, { setAsideBillId: s.bill.id, amount: 300_000 }),
+          transfer(userId, s.from.id, other.id, { setAsideBillId: s.bill.id, amount: 100_000 }),
+          transfer(userId, s.from.id, s.holding.id, { setAsideDebtId: debt.id, amount: 70_000 }),
+        ]),
+      );
+      const { rows, total } = await withUser(userId, (tx) => loadSetAsideRows(tx, userId));
+      for (const row of rows) expect(row.parts.reduce((sum, part) => sum + part.amount, 0)).toBe(row.setAside);
+      const bill = rows.find((row) => row.kind === "bill")!;
+      expect(bill.parts).toEqual(expect.arrayContaining([{ accountId: s.holding.id, amount: 300_000 }, { accountId: other.id, amount: 150_000 }]));
+      expect(rows.find((row) => row.kind === "debt")!.parts).toEqual(expect.arrayContaining([{ accountId: s.holding.id, amount: 70_000 }, { accountId: null, amount: 20_000 }]));
+      expect([...totalsByAccount(rows).values()].reduce((sum, amount) => sum + amount, 0)).toBe(total);
     } finally {
       await cleanup(userId);
     }
@@ -476,5 +501,28 @@ describe.skipIf(!process.env.DATABASE_URL)("set aside", () => {
         await Promise.all([cleanup(a), cleanup(b)]);
       }
     });
+  });
+});
+
+describe("set aside by account (pure)", () => {
+  const row = (name: string, setAside: number, parts: { accountId: string | null; amount: number }[]) =>
+    ({ kind: "bill" as const, id: name, name, setAside, outOf: setAside, ready: true, toGo: 0, full: false, parts });
+
+  it("takes a debt's payments off the paying account first, then the biggest part, never below 0", () => {
+    const parts = [{ accountId: "a", amount: 500 }, { accountId: "b", amount: 300 }];
+    expect(reduceParts(parts, [{ accountId: "b", amount: 100 }])).toEqual([{ accountId: "a", amount: 500 }, { accountId: "b", amount: 200 }]);
+    expect(reduceParts(parts, [{ accountId: "c", amount: 600 }])).toEqual([{ accountId: "b", amount: 200 }]);
+    expect(reduceParts(parts, [{ accountId: "a", amount: 5_000 }])).toEqual([]);
+  });
+
+  it("groups by account in the given order with subtotals, an item split across accounts shows in each, and Not assigned comes last", () => {
+    const rows = [
+      row("Rent", 700, [{ accountId: "b", amount: 400 }, { accountId: "a", amount: 300 }]),
+      row("Loan", 100, [{ accountId: null, amount: 100 }]),
+    ];
+    const groups = groupByAccount(rows, [{ id: "a", name: "A" }, { id: "b", name: "B" }, { id: "c", name: "C" }]);
+    expect(groups.map((g) => [g.name, g.subtotal, g.items.map((i) => i.amount)])).toEqual([["A", 300, [300]], ["B", 400, [400]], ["Not assigned", 100, [100]]]);
+    expect(groups.reduce((sum, g) => sum + g.subtotal, 0)).toBe(800);
+    expect(totalsByAccount(rows).get("a")).toBe(300);
   });
 });
