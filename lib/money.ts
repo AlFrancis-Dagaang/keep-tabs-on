@@ -199,8 +199,28 @@ export function monthTotals(month: string, entries: SpentEntry[], outside: Set<s
 }
 
 /** Whether an entry is money received from someone: flagged income, or a transfer from an account outside net worth into a net-worth one. */
-function isReceived(e: Pick<SpentEntry, "type" | "accountId" | "toAccountId" | "received">, outside: Set<string>): boolean {
+export function isReceived(e: Pick<SpentEntry, "type" | "accountId" | "toAccountId" | "received">, outside: Set<string>): boolean {
   return e.type === "income" ? e.received : e.type === "transfer" && outside.has(e.accountId) && !!e.toAccountId && !outside.has(e.toAccountId);
+}
+
+/**
+ * Checks a month: the change in net worth (the balances at the month's end minus the month before's) should equal income + received − spent
+ * (see monthTotals and isReceived). `off` is the difference, 0 when they agree. Money landing in an account outside net worth
+ * does not move net worth, so it is left out of what is expected. A balance edit moves a starting balance at both ends and cancels.
+ */
+export function netWorthCheck(
+  month: string,
+  accounts: Pick<Account, "id" | "startingBalance" | "includeInNetWorth">[],
+  entries: (Entry & SpentEntry)[],
+  outside: Set<string>,
+) {
+  const worthBefore = (before: string) => netWorth(accounts.map((account) => ({ balance: balanceOf(account, entries.filter((e) => e.date < before)), includeInNetWorth: account.includeInNetWorth })));
+  const change = worthBefore(nextMonth(month)) - worthBefore(month);
+  const landing = entries.filter((e) => e.date >= month && e.date < nextMonth(month) && !(e.type === "income" && outside.has(e.accountId)));
+  const received = landing.filter((e) => isReceived(e, outside)).reduce((sum, e) => sum + e.amount, 0);
+  const { income, spent } = monthTotals(month, landing, outside);
+  const expected = income + received - spent;
+  return { change, expected, off: change - expected };
 }
 
 /** Sum and count per type for today, the month of `today` and all entries: the Activity totals grid. Income leaves out received money, which has its own row. */

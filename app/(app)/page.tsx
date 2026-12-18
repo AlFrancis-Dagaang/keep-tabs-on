@@ -17,7 +17,7 @@ import { getFirstName, getUserId } from "@/lib/auth/server";
 import { loadBalances } from "@/lib/balances";
 import { withUser } from "@/lib/db";
 import { goalSetAside } from "@/lib/set-aside";
-import { billsDueSoon, billStatus, directionLabels, formatDate, manilaMonth, monthChange, monthRange, monthTotals, netWorth, outsideNetWorth, previousMonth, progressBlocks } from "@/lib/money";
+import { billsDueSoon, billStatus, directionLabels, formatDate, manilaMonth, monthChange, monthRange, monthTotals, netWorth, netWorthCheck, outsideNetWorth, previousMonth, progressBlocks } from "@/lib/money";
 import { getMoney } from "@/lib/settings";
 
 
@@ -100,10 +100,12 @@ async function Overview() {
 
   const incomeChange = monthChange(income, last.income);
   const spentChange = monthChange(spent, last.spent);
+  const { off } = netWorthCheck(month, data.balances.accounts, data.balances.entries, outside);
   const counted = data.balances.accounts.filter((account) => account.includeInNetWorth).length;
 
   return (
     <div className="grid gap-8">
+      {off !== 0 && <p className="text-sm font-medium text-destructive">Net worth is off by {money(Math.abs(off))} this month</p>}
       <div className="md:hidden">
         <HeroBlock className="pb-14" top={<span>{firstName ? `Hello, ${firstName}` : "Overview"}</span>} label="Net worth" value={money(netWorth(data.balances.accounts))} chip={`Across ${counted} ${counted === 1 ? "account" : "accounts"}`} />
         <div className="relative -mt-9 grid grid-cols-2 gap-3">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type InsightEntry, accountHistory, balanceOf, balancesAfterEdit, billsDueSoon, billStatus, type BudgetExpense, budgetFor, budgetHistory, currencySymbol, debtLeft, type Entry, formatDate, formatMoney, formatTime, installmentDueAfterRemove, isLinked, likePattern, manilaMonth, maxPaymentAmount, monthChange, monthlyTrend, monthRange, monthTotals, netWorth, nextDueDate, outsideNetWorth, parseItems, parseMoney, parseRange, periodTotals, previousDueDate, previousMonth, progressBlocks, setAsideOf, spendName, spendingByCategory, spentAmount, startingForBalance, toInput } from "./money";
+import { type InsightEntry, accountHistory, balanceOf, balancesAfterEdit, billsDueSoon, billStatus, type BudgetExpense, budgetFor, budgetHistory, currencySymbol, debtLeft, type Entry, formatDate, formatMoney, formatTime, installmentDueAfterRemove, isLinked, likePattern, manilaMonth, maxPaymentAmount, monthChange, monthlyTrend, monthRange, monthTotals, netWorth, netWorthCheck, nextDueDate, outsideNetWorth, parseItems, parseMoney, parseRange, periodTotals, previousDueDate, previousMonth, progressBlocks, setAsideOf, spendName, spendingByCategory, spentAmount, startingForBalance, toInput } from "./money";
 
 describe("parseMoney", () => {
   it("reads pesos into integer centavos", () => {
@@ -304,6 +304,40 @@ describe("monthTotals", () => {
     ];
     expect(monthTotals("2026-11-01", entries, outside).spent).toBe(1000);
     expect(monthTotals("2026-12-01", entries, outside).spent).toBe(0);
+  });
+});
+
+describe("netWorthCheck", () => {
+  const accounts = [
+    { id: "bank", startingBalance: 1_000_000, includeInNetWorth: true },
+    { id: "wallet", startingBalance: 0, includeInNetWorth: true },
+    { id: "jar", startingBalance: 50_000, includeInNetWorth: false },
+  ];
+  const novEntries = [
+    spend({ type: "income", amount: 100_000 }),
+    spend({ type: "income", amount: 20_000, received: true }),
+    spend({ amount: 30_000 }),
+    spend({ type: "transfer", amount: 10_000, toName: "Mom" }),
+    spend({ type: "transfer", amount: 5_000, toAccountId: "jar", setAsideBillId: "b" }),
+    spend({ type: "transfer", amount: 7_000, accountId: "jar", toAccountId: "bank" }),
+    spend({ amount: 2_000, accountId: "jar" }), // paid from the set-aside: not spent again
+    spend({ type: "transfer", amount: 4_000, toAccountId: "wallet" }),
+    spend({ type: "income", amount: 9_000, accountId: "jar" }), // lands outside net worth: not expected
+  ];
+
+  it("holds when the change in net worth equals income + received − spent, whatever the other months hold", () => {
+    const entries = [...novEntries, spend({ amount: 777_000, date: "2026-10-31" }), spend({ amount: 555, date: "2026-12-01" })];
+    expect(netWorthCheck("2026-11-01", accounts, entries, outside)).toEqual({ change: 82_000, expected: 82_000, off: 0 });
+  });
+
+  it("reports the difference when an entry counts one way in the balances and another in the figures", () => {
+    // Both a To account and a "someone else" name: the balances move money between two accounts, spent counts it as gone.
+    const odd = spend({ type: "transfer", amount: 3_000, toAccountId: "wallet", toName: "Mom" });
+    expect(netWorthCheck("2026-11-01", accounts, [...novEntries, odd], outside)).toEqual({ change: 82_000, expected: 79_000, off: 3_000 });
+  });
+
+  it("holds for a month with no entries", () => {
+    expect(netWorthCheck("2026-11-01", accounts, [], outside)).toEqual({ change: 0, expected: 0, off: 0 });
   });
 });
 

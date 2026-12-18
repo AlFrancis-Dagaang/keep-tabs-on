@@ -84,3 +84,4 @@ One line per file, newest last: `- [Title](path) — one-line hook`
 - [T-43](tasks/T-43.md) — Received from someone is not income: a `received` flag on income entries (set by "Someone else…" as the source, editable), skipped by income totals and counted apart as Received
 - [T-44](tasks/T-44.md) — Set aside ignores paid and finished items: paid-off debts, completed installments and done goals drop out; a partly paid debt shows set-aside minus payments
 - [T-45](tasks/T-45.md) — Set aside by account, and Free to use: each item's money grouped by the account it sits in, per-account Balance, Set aside and Free to use, a before-tracking account on the item forms
+- [T-46](tasks/T-46.md) — Net worth check: the month's change in net worth should equal income + received − spent; a pure check and one line on Overview when it is off
