@@ -192,6 +192,45 @@ describe.skipIf(!process.env.DATABASE_URL)("set aside", () => {
       await Promise.all([cleanup(a), cleanup(b)]);
     }
   });
+  it("leaves out paid-off, completed and done items, and takes payments off a partly paid debt", async () => {
+    const userId = randomUUID();
+    const s = await setup(userId);
+    try {
+      const mk = (name: string, extra: Partial<typeof debts.$inferInsert> = {}) =>
+        withUser(userId, async (tx) => (await tx.insert(debts).values({ userId, name, total: 500_000, deadline: "2027-01-01", ...extra }).returning())[0]);
+      const paidOff = await mk("Paid off");
+      const partly = await mk("Partly");
+      const overpaid = await mk("Mostly paid");
+      const [doneGoal] = await withUser(userId, (tx) => tx.insert(goals).values({ userId, name: "Done goal", target: 100_000, deadline: "2027-01-01", doneAt: new Date() }).returning());
+      const [open] = await withUser(userId, (tx) => tx.insert(installments).values({ userId, name: "Running", monthlyAmount: 100_000, months: 3, dueDay: 1, nextDueDate: "2027-01-01" }).returning());
+      const [finished] = await withUser(userId, (tx) => tx.insert(installments).values({ userId, name: "Finished", monthlyAmount: 100_000, months: 2, paidBefore: 1, dueDay: 1, nextDueDate: "2027-01-01" }).returning());
+      const pay = (debtId: string, amount: number) => ({ userId, type: "expense" as const, amount, date: "2026-11-17", accountId: s.from.id, debtId, payee: "Loan" });
+      const inserted = await withUser(userId, (tx) =>
+        tx.insert(transactions).values([
+          transfer(userId, s.from.id, s.holding.id, { setAsideDebtId: paidOff.id, amount: 500_000 }),
+          transfer(userId, s.from.id, s.holding.id, { setAsideDebtId: partly.id, amount: 300_000 }),
+          transfer(userId, s.from.id, s.holding.id, { setAsideDebtId: overpaid.id, amount: 100_000 }),
+          transfer(userId, s.from.id, s.holding.id, { setAsideGoalId: doneGoal.id, amount: 100_000 }),
+          transfer(userId, s.from.id, s.holding.id, { setAsideInstallmentId: open.id, amount: 50_000 }),
+          transfer(userId, s.from.id, s.holding.id, { setAsideInstallmentId: finished.id, amount: 50_000 }),
+          pay(partly.id, 120_000),
+          pay(overpaid.id, 250_000), // more paid than set aside: 0, left out
+          pay(paidOff.id, 500_000),
+          { userId, type: "expense" as const, amount: 100_000, date: "2026-11-18", accountId: s.from.id, installmentId: finished.id, payee: "Finished" },
+        ]).returning(),
+      );
+      const load = async () => (await withUser(userId, (tx) => loadSetAsideRows(tx, userId)));
+      const { rows, total } = await load();
+      expect(rows.map((r) => [r.name, r.setAside])).toEqual([["Partly", 180_000], ["Running", 50_000]]);
+      expect(total).toBe(230_000);
+      // Removing a payment puts the figure back; the transfer itself stays.
+      await withUser(userId, (tx) => tx.delete(transactions).where(eq(transactions.id, inserted[6].id))); // Partly's 120,000 payment
+      expect((await load()).rows.map((r) => [r.name, r.setAside])).toEqual([["Partly", 300_000], ["Running", 50_000]]);
+    } finally {
+      await cleanup(userId);
+    }
+  });
+
   describe("set aside before tracking", () => {
     it("adds to a goal's and a debt's linked transfers without touching Paid", async () => {
       const userId = randomUUID();
