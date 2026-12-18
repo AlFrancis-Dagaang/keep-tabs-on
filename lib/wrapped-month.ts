@@ -1,23 +1,22 @@
 import type { Category } from "@/db/schema";
-import { type BudgetLimit, budgetFor, monthChange, monthTotals, previousMonth, spendingByCategory } from "./money";
+import { type BudgetLimit, budgetFor, monthChange, monthTotals, previousMonth, spendingByCategory, spendName, spentAmount } from "./money";
 import type { MonthWrap, WrapEntry } from "./wrapped";
 
-/** A month's Wrapped: totals, the day and expense that stood out, the most repeated What and how the budget held. Transfers are ignored. */
-export function monthWrap(month: string, entries: WrapEntry[], categories: Pick<Category, "id" | "name" | "kind">[], limits: BudgetLimit[], today: string): MonthWrap {
+/** A month's Wrapped: totals, the day and expense that stood out, the most repeated What and how the budget held. Spent is money leaving net worth, so a transfer out counts. */
+export function monthWrap(month: string, entries: WrapEntry[], categories: Pick<Category, "id" | "name" | "kind">[], limits: BudgetLimit[], today: string, outside: Set<string>): MonthWrap {
   const prefix = month.slice(0, 8);
   const length = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
-  const { income, expenses: spent } = monthTotals(month, entries);
-  const previousSpent = monthTotals(previousMonth(month), entries).expenses;
+  const { income, spent } = monthTotals(month, entries, outside);
+  const previousSpent = monthTotals(previousMonth(month), entries, outside).spent;
   const days = today.slice(0, 7) === month.slice(0, 7) ? Number(today.slice(8, 10)) : today < month ? 0 : length;
 
-  const expenses = entries.filter((e) => e.type === "expense" && e.date.startsWith(prefix)).sort((a, b) => a.date.localeCompare(b.date));
+  const expenses = entries.filter((e) => spentAmount(e, outside) > 0 && e.date.startsWith(prefix)).sort((a, b) => a.date.localeCompare(b.date));
   const perDay = Array.from({ length }, () => 0);
   for (const e of expenses) perDay[Number(e.date.slice(8, 10)) - 1] += e.amount;
 
   let biggest = -1;
   perDay.forEach((amount, i) => { if (amount > 0 && (biggest < 0 || amount > perDay[biggest])) biggest = i; });
 
-  const categoryName = (e: WrapEntry) => categories.find((c) => c.id === e.categoryId)?.name ?? (e.billId ? "Bills" : e.debtId ? "Debts" : e.installmentId ? "Installments" : "Uncategorized");
   // Sorted by date above, so a strict > keeps the earliest on a tie.
   const top = expenses.reduce<WrapEntry | null>((best, e) => (!best || e.amount > best.amount ? e : best), null);
 
@@ -45,10 +44,10 @@ export function monthWrap(month: string, entries: WrapEntry[], categories: Pick<
     days,
     perDay,
     biggestDay: biggest < 0 ? null : { date: `${prefix}${String(biggest + 1).padStart(2, "0")}`, amount: perDay[biggest] },
-    biggestExpense: top && { name: top.payee?.trim() || categoryName(top), amount: top.amount, date: top.date },
+    biggestExpense: top && { name: top.payee?.trim() || spendName(top, categories), amount: top.amount, date: top.date },
     noSpendDays: perDay.slice(0, days).filter((amount) => amount === 0).length,
     average: days === 0 ? 0 : Math.round(spent / days),
-    categories: spendingByCategory(month, entries, categories),
+    categories: spendingByCategory(month, entries, categories, outside),
     repeat,
     budget: limited.length === 0 ? null : {
       limited: limited.length,

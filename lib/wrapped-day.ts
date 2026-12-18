@@ -1,20 +1,19 @@
 import type { Category } from "@/db/schema";
-import { spendingByCategory } from "@/lib/money";
+import { spendingByCategory, spendName, spentAmount } from "@/lib/money";
 import type { DayWrap, WrapEntry } from "@/lib/wrapped";
 
-/** One day's income and expense entries as a DayWrap: totals, the top expense, categories, linked payments and a repeated What. */
-export function dayWrap(date: string, entries: WrapEntry[], categories: Pick<Category, "id" | "name">[]): DayWrap {
-  const day = entries.filter((e) => e.date === date && (e.type === "income" || e.type === "expense"));
-  const expenses = day.filter((e) => e.type === "expense");
+/** One day as a DayWrap: income, spent (money leaving net worth), the top spend, categories, linked payments and a repeated What. */
+export function dayWrap(date: string, entries: WrapEntry[], categories: Pick<Category, "id" | "name">[], outside: Set<string>): DayWrap {
+  const onDay = entries.filter((e) => e.date === date);
+  const counted = onDay.filter((e) => spentAmount(e, outside) > 0);
+  const incomes = onDay.filter((e) => e.type === "income");
+  // A payment from an outside account is not spent again, but it still shows as paid.
+  const expenses = onDay.filter((e) => e.type === "expense");
   const sum = (list: WrapEntry[]) => list.reduce((total, e) => total + e.amount, 0);
-  const group = (e: WrapEntry) => (e.billId ? "Bills" : e.debtId ? "Debts" : e.installmentId ? "Installments" : "Uncategorized");
 
   let biggest: WrapEntry | null = null;
-  for (const e of expenses) if (!biggest || e.amount > biggest.amount) biggest = e;
-  const top = biggest && {
-    name: biggest.payee?.trim() || categories.find((c) => c.id === biggest.categoryId)?.name || group(biggest),
-    amount: biggest.amount,
-  };
+  for (const e of counted) if (!biggest || e.amount > biggest.amount) biggest = e;
+  const top = biggest && { name: biggest.payee?.trim() || spendName(biggest, categories), amount: biggest.amount };
 
   const payments = (["Bill", "Debt", "Installment"] as const)
     .map((kind) => {
@@ -24,7 +23,7 @@ export function dayWrap(date: string, entries: WrapEntry[], categories: Pick<Cat
     .filter((p) => p.count > 0);
 
   const whats = new Map<string, { name: string; count: number; amount: number }>();
-  for (const e of expenses) {
+  for (const e of counted) {
     const name = e.payee?.trim();
     if (!name) continue;
     const seen = whats.get(name.toLowerCase()) ?? { name, count: 0, amount: 0 };
@@ -39,11 +38,11 @@ export function dayWrap(date: string, entries: WrapEntry[], categories: Pick<Cat
 
   return {
     date,
-    income: sum(day.filter((e) => e.type === "income")),
-    spent: sum(expenses),
-    entries: day.length,
+    income: sum(incomes),
+    spent: sum(counted),
+    entries: new Set([...incomes, ...expenses, ...counted]).size,
     top,
-    categories: spendingByCategory(`${date.slice(0, 7)}-01`, day, categories),
+    categories: spendingByCategory(`${date.slice(0, 7)}-01`, counted, categories, outside),
     payments,
     repeat,
   };

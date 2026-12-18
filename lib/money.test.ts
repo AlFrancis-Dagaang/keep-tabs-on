@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type InsightEntry, accountHistory, balanceOf, balancesAfterEdit, billsDueSoon, billStatus, type BudgetExpense, budgetFor, budgetHistory, currencySymbol, debtLeft, type Entry, formatDate, formatMoney, formatTime, installmentDueAfterRemove, isLinked, likePattern, manilaMonth, maxPaymentAmount, monthChange, monthlyTrend, monthRange, monthTotals, netWorth, nextDueDate, parseItems, parseMoney, parseRange, periodTotals, previousDueDate, previousMonth, progressBlocks, setAsideOf, spendingByCategory, startingForBalance, toInput } from "./money";
+import { type InsightEntry, accountHistory, balanceOf, balancesAfterEdit, billsDueSoon, billStatus, type BudgetExpense, budgetFor, budgetHistory, currencySymbol, debtLeft, type Entry, formatDate, formatMoney, formatTime, installmentDueAfterRemove, isLinked, likePattern, manilaMonth, maxPaymentAmount, monthChange, monthlyTrend, monthRange, monthTotals, netWorth, nextDueDate, outsideNetWorth, parseItems, parseMoney, parseRange, periodTotals, previousDueDate, previousMonth, progressBlocks, setAsideOf, spendName, spendingByCategory, spentAmount, startingForBalance, toInput } from "./money";
 
 describe("parseMoney", () => {
   it("reads pesos into integer centavos", () => {
@@ -223,19 +223,79 @@ describe("budget", () => {
   });
 });
 
+const links = { setAsideBillId: null, setAsideDebtId: null, setAsideGoalId: null, setAsideInstallmentId: null };
+const spend = (over: Partial<InsightEntry>): InsightEntry => ({ type: "expense", amount: 100, date: "2026-11-05", categoryId: null, billId: null, debtId: null, installmentId: null, accountId: "bank", toAccountId: null, toName: null, ...links, ...over });
+const outside = new Set(["jar"]);
+
+describe("outsideNetWorth", () => {
+  it("collects the ids of accounts left out of net worth", () => {
+    expect(outsideNetWorth([{ id: "bank", includeInNetWorth: true }, { id: "jar", includeInNetWorth: false }])).toEqual(new Set(["jar"]));
+  });
+});
+
+describe("spentAmount", () => {
+  it("counts an expense from a net-worth account", () => {
+    expect(spentAmount(spend({}), outside)).toBe(100);
+  });
+  it("counts nothing for income", () => {
+    expect(spentAmount(spend({ type: "income" }), outside)).toBe(0);
+  });
+  it("counts nothing for an expense paid from an outside account", () => {
+    expect(spentAmount(spend({ accountId: "jar" }), outside)).toBe(0);
+  });
+  it("counts a transfer to someone else", () => {
+    expect(spentAmount(spend({ type: "transfer", toName: "Mom" }), outside)).toBe(100);
+  });
+  it("counts a transfer, a set-aside included, to an outside account", () => {
+    expect(spentAmount(spend({ type: "transfer", toAccountId: "jar", setAsideBillId: "b" }), outside)).toBe(100);
+  });
+  it("counts nothing for a transfer between two net-worth accounts", () => {
+    expect(spentAmount(spend({ type: "transfer", toAccountId: "wallet" }), outside)).toBe(0);
+  });
+  it("counts nothing for a transfer out of an outside account", () => {
+    expect(spentAmount(spend({ type: "transfer", accountId: "jar", toAccountId: "bank" }), outside)).toBe(0);
+    expect(spentAmount(spend({ type: "transfer", accountId: "jar", toName: "Mom" }), outside)).toBe(0);
+  });
+});
+
+describe("spendName", () => {
+  const categories = [{ id: "food", name: "Food" }];
+  it("names an expense by category, else by what it pays", () => {
+    expect(spendName(spend({ categoryId: "food" }), categories)).toBe("Food");
+    expect(spendName(spend({ billId: "b" }), categories)).toBe("Bills");
+    expect(spendName(spend({}), categories)).toBe("Uncategorized");
+  });
+  it("names a transfer by its set-aside kind, else Transfers out", () => {
+    expect(spendName(spend({ type: "transfer", setAsideBillId: "b" }), categories)).toBe("Bills");
+    expect(spendName(spend({ type: "transfer", setAsideDebtId: "d" }), categories)).toBe("Debts");
+    expect(spendName(spend({ type: "transfer", setAsideInstallmentId: "i" }), categories)).toBe("Installments");
+    expect(spendName(spend({ type: "transfer", setAsideGoalId: "g" }), categories)).toBe("Goals");
+    expect(spendName(spend({ type: "transfer", toName: "Mom" }), categories)).toBe("Transfers out");
+  });
+});
+
 describe("monthTotals", () => {
-  it("sums income and expenses inside the month, leaving out transfers", () => {
+  it("sums income and spent inside the month", () => {
     expect(monthTotals("2026-11-01", [
-      { type: "income", amount: 1000, date: "2026-11-01" },
-      { type: "income", amount: 500, date: "2026-12-01" }, // next month
-      { type: "expense", amount: 200, date: "2026-11-30" },
-      { type: "expense", amount: 300, date: "2026-10-31" }, // last month
-      { type: "transfer", amount: 400, date: "2026-11-15" },
-    ])).toEqual({ income: 1000, expenses: 200 });
+      spend({ type: "income", amount: 1000, date: "2026-11-01" }),
+      spend({ type: "income", amount: 500, date: "2026-12-01" }), // next month
+      spend({ amount: 200, date: "2026-11-30" }),
+      spend({ amount: 300, date: "2026-10-31" }), // last month
+      spend({ type: "transfer", amount: 400, date: "2026-11-15", toAccountId: "wallet" }), // between net-worth accounts
+    ], outside)).toEqual({ income: 1000, spent: 200 });
   });
 
-  it("leaves out a transfer to someone outside the accounts like any other transfer", () => {
-    expect(monthTotals("2026-11-01", [{ type: "transfer", amount: 30000, date: "2026-11-15" }])).toEqual({ income: 0, expenses: 0 });
+  it("counts a transfer to someone else as spent", () => {
+    expect(monthTotals("2026-11-01", [spend({ type: "transfer", amount: 30000, date: "2026-11-15", toName: "Mom" })], outside)).toEqual({ income: 0, spent: 30000 });
+  });
+
+  it("counts a set-aside once, in its own month, when the bill is later paid from the account it went to", () => {
+    const entries = [
+      spend({ type: "transfer", amount: 1000, date: "2026-11-02", toAccountId: "jar", setAsideBillId: "b" }),
+      spend({ amount: 1000, date: "2026-12-10", accountId: "jar", billId: "b" }),
+    ];
+    expect(monthTotals("2026-11-01", entries, outside).spent).toBe(1000);
+    expect(monthTotals("2026-12-01", entries, outside).spent).toBe(0);
   });
 });
 
@@ -420,14 +480,14 @@ describe("billStatus", () => {
 
 describe("spendingByCategory", () => {
   const categories = [{ id: "food", name: "Food" }, { id: "fun", name: "Fun" }];
-  const entry = (over: Partial<InsightEntry>): InsightEntry => ({ type: "expense", amount: 100, date: "2026-11-05", categoryId: null, billId: null, debtId: null, installmentId: null, ...over });
+  const entry = spend;
 
   it("groups by category, names payments by what they pay, and sorts biggest first", () => {
     const entries = [
       entry({ categoryId: "fun", amount: 300 }), entry({ categoryId: "food", amount: 200 }), entry({ categoryId: "food", amount: 400 }),
       entry({ billId: "b", amount: 50 }), entry({ debtId: "d", amount: 60 }), entry({ installmentId: "i", amount: 70 }), entry({ amount: 10 }),
     ];
-    expect(spendingByCategory("2026-11-01", entries, categories)).toEqual([
+    expect(spendingByCategory("2026-11-01", entries, categories, outside)).toEqual([
       { name: "Food", amount: 600 }, { name: "Fun", amount: 300 }, { name: "Installments", amount: 70 },
       { name: "Debts", amount: 60 }, { name: "Bills", amount: 50 }, { name: "Uncategorized", amount: 10 },
     ]);
@@ -436,30 +496,40 @@ describe("spendingByCategory", () => {
   it("leaves out other months, income and transfers, and a deleted category becomes Uncategorized", () => {
     const entries = [
       entry({ date: "2026-10-31", categoryId: "food" }), entry({ date: "2026-12-01", categoryId: "food" }),
-      entry({ type: "income", categoryId: "food" }), entry({ type: "transfer" }), entry({ categoryId: "gone", amount: 5 }),
+      entry({ type: "income", categoryId: "food" }), entry({ type: "transfer", toAccountId: "wallet" }), entry({ categoryId: "gone", amount: 5 }),
     ];
-    expect(spendingByCategory("2026-11-01", entries, categories)).toEqual([{ name: "Uncategorized", amount: 5 }]);
+    expect(spendingByCategory("2026-11-01", entries, categories, outside)).toEqual([{ name: "Uncategorized", amount: 5 }]);
+  });
+
+  it("groups a transfer by its For item, else as Transfers out", () => {
+    const entries = [
+      entry({ type: "transfer", toAccountId: "jar", setAsideBillId: "b", amount: 500 }), entry({ type: "transfer", toAccountId: "jar", setAsideGoalId: "g", amount: 400 }),
+      entry({ type: "transfer", toName: "Mom", amount: 300 }), entry({ type: "transfer", toAccountId: "jar", setAsideDebtId: "d", amount: 200 }),
+      entry({ type: "transfer", toAccountId: "jar", setAsideInstallmentId: "i", amount: 100 }),
+    ];
+    expect(spendingByCategory("2026-11-01", entries, categories, outside).map((r) => r.name)).toEqual(["Bills", "Goals", "Transfers out", "Debts", "Installments"]);
   });
 
   it("is empty for a month with no expenses", () => {
-    expect(spendingByCategory("2026-11-01", [], categories)).toEqual([]);
+    expect(spendingByCategory("2026-11-01", [], categories, outside)).toEqual([]);
   });
 });
 
 describe("monthlyTrend", () => {
-  it("returns six months ending at the month, oldest first, with zeros for gaps and transfers left out", () => {
+  it("returns six months ending at the month, oldest first, with zeros for gaps and transfers between net-worth accounts left out", () => {
     const entries: InsightEntry[] = [
-      { type: "income", amount: 1000, date: "2026-11-02", categoryId: null, billId: null, debtId: null, installmentId: null },
-      { type: "expense", amount: 400, date: "2026-09-10", categoryId: null, billId: null, debtId: null, installmentId: null },
-      { type: "transfer", amount: 999, date: "2026-11-03", categoryId: null, billId: null, debtId: null, installmentId: null },
+      spend({ type: "income", amount: 1000, date: "2026-11-02" }),
+      spend({ amount: 400, date: "2026-09-10" }),
+      spend({ type: "transfer", amount: 999, date: "2026-11-03", toAccountId: "wallet" }),
+      spend({ type: "transfer", amount: 250, date: "2026-10-03", toAccountId: "jar" }),
     ];
-    const trend = monthlyTrend("2026-11-01", entries);
+    const trend = monthlyTrend("2026-11-01", entries, outside);
     expect(trend.map((t) => t.month)).toEqual(["2026-06-01", "2026-07-01", "2026-08-01", "2026-09-01", "2026-10-01", "2026-11-01"]);
-    expect(trend.map((t) => [t.income, t.expenses])).toEqual([[0, 0], [0, 0], [0, 0], [0, 400], [0, 0], [1000, 0]]);
+    expect(trend.map((t) => [t.income, t.spent])).toEqual([[0, 0], [0, 0], [0, 0], [0, 400], [0, 250], [1000, 0]]);
   });
 
   it("crosses a year", () => {
-    expect(monthlyTrend("2027-02-01", []).map((t) => t.month)).toEqual(["2026-09-01", "2026-10-01", "2026-11-01", "2026-12-01", "2027-01-01", "2027-02-01"]);
+    expect(monthlyTrend("2027-02-01", [], outside).map((t) => t.month)).toEqual(["2026-09-01", "2026-10-01", "2026-11-01", "2026-12-01", "2027-01-01", "2027-02-01"]);
   });
 });
 

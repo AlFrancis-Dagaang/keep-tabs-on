@@ -17,7 +17,7 @@ import { getFirstName, getUserId } from "@/lib/auth/server";
 import { loadBalances } from "@/lib/balances";
 import { withUser } from "@/lib/db";
 import { goalSetAside } from "@/lib/set-aside";
-import { billsDueSoon, billStatus, directionLabels, formatDate, manilaMonth, monthChange, monthRange, monthTotals, netWorth, previousMonth, progressBlocks } from "@/lib/money";
+import { billsDueSoon, billStatus, directionLabels, formatDate, manilaMonth, monthChange, monthRange, monthTotals, netWorth, outsideNetWorth, previousMonth, progressBlocks } from "@/lib/money";
 import { getMoney } from "@/lib/settings";
 
 
@@ -93,12 +93,13 @@ async function Overview() {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
   const month = manilaMonth(new Date());
   const thisMonth = new URLSearchParams(monthRange(month)).toString();
-  const { income, expenses } = monthTotals(month, data.balances.entries);
+  const outside = outsideNetWorth(data.balances.accounts);
+  const { income, spent } = monthTotals(month, data.balances.entries, outside);
   const dueSoon = billsDueSoon(data.bills.map((bill) => ({ ...bill, paid: bill.paid ?? 0 })), today);
-  const last = monthTotals(previousMonth(month), data.balances.entries);
+  const last = monthTotals(previousMonth(month), data.balances.entries, outside);
 
   const incomeChange = monthChange(income, last.income);
-  const expensesChange = monthChange(expenses, last.expenses);
+  const spentChange = monthChange(spent, last.spent);
   const counted = data.balances.accounts.filter((account) => account.includeInNetWorth).length;
 
   return (
@@ -107,7 +108,7 @@ async function Overview() {
         <HeroBlock className="pb-14" top={<span>{firstName ? `Hello, ${firstName}` : "Overview"}</span>} label="Net worth" value={money(netWorth(data.balances.accounts))} chip={`Across ${counted} ${counted === 1 ? "account" : "accounts"}`} />
         <div className="relative -mt-9 grid grid-cols-2 gap-3">
           <Card href={`/activity?type=income&${thisMonth}`} label="Income" value={money(income)} note={changeNote(incomeChange)} />
-          <Card href={`/activity?type=expense&${thisMonth}`} label="Spent" value={money(expenses)} note={changeNote(expensesChange)} />
+          <Card href={`/activity?type=expense&${thisMonth}`} label="Spent" value={money(spent)} note={changeNote(spentChange)} />
         </div>
         <div className="mt-6 grid gap-6">
           <Section title="Upcoming bills" href="/bills" empty={data.bills.length === 0 && "No bills yet. Add rent, internet or a subscription in Recurring bills."}>
@@ -159,9 +160,9 @@ async function Overview() {
       <div className="hidden grid-cols-2 gap-3 md:grid lg:grid-cols-4">
         <Card href="/accounts" label="Net worth" value={money(netWorth(data.balances.accounts))} note={`Across ${counted} ${counted === 1 ? "account" : "accounts"}`} />
         <Card href={`/activity?type=income&${thisMonth}`} label="Income this month" value={money(income)} note={changeNote(incomeChange)} />
-        <Card href={`/activity?type=expense&${thisMonth}`} label="Expenses this month" value={money(expenses)} note={changeNote(expensesChange)}>
+        <Card href={`/activity?type=expense&${thisMonth}`} label="Spent this month" value={money(spent)} note={changeNote(spentChange)}>
           {income > 0 && (
-            <PixelBar blocks={progressBlocks(expenses, income)} over={expenses > income} label={`${money(expenses)} spent of ${money(income)} income this month`} />
+            <PixelBar blocks={progressBlocks(spent, income)} over={spent > income} label={`${money(spent)} spent of ${money(income)} income this month`} />
           )}
         </Card>
         <Card href="/bills" label="Bills due in 7 days" value={money(dueSoon.left)} note={`${dueSoon.count} ${dueSoon.count === 1 ? "bill" : "bills"}`} />

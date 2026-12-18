@@ -160,12 +160,42 @@ export function budgetHistory(thisMonth: string, categories: Pick<Category, "id"
   return months.reverse();
 }
 
-/** Money in and out during a month. Transfers only move money between accounts; bill and debt payments are money out. */
-export function monthTotals(month: string, entries: Pick<Transaction, "type" | "amount" | "date">[]) {
+export type InsightEntry = Pick<Transaction, "type" | "amount" | "date" | "categoryId" | "billId" | "debtId" | "installmentId" | "accountId" | "toAccountId" | "toName" | "setAsideBillId" | "setAsideDebtId" | "setAsideGoalId" | "setAsideInstallmentId">;
+
+type SpentEntry = Pick<InsightEntry, "type" | "amount" | "date" | "accountId" | "toAccountId" | "toName">;
+
+/** The ids of accounts left out of net worth. */
+export function outsideNetWorth(accounts: { id: string; includeInNetWorth: boolean }[]): Set<string> {
+  return new Set(accounts.filter((account) => !account.includeInNetWorth).map((account) => account.id));
+}
+
+/**
+ * What an entry takes out of net worth: its amount when money leaves the net-worth accounts (an expense, or a transfer to
+ * someone else or to an account outside net worth), else 0. Paying from an outside account was counted when it was funded.
+ */
+export function spentAmount(entry: SpentEntry, outside: Set<string>): number {
+  if (entry.type === "income" || outside.has(entry.accountId)) return 0;
+  if (entry.type === "transfer" && !entry.toName && !(entry.toAccountId && outside.has(entry.toAccountId))) return 0;
+  return entry.amount;
+}
+
+/** Where spent money went: an expense's category, else Bills, Debts or Installments; a transfer's set-aside kind, else "Transfers out". */
+export function spendName(entry: InsightEntry, categories: Pick<Category, "id" | "name">[]): string {
+  if (entry.type === "transfer") {
+    const kind = setAsideOf(entry)?.kind;
+    return kind === "bill" ? "Bills" : kind === "debt" ? "Debts" : kind === "installment" ? "Installments" : kind === "goal" ? "Goals" : "Transfers out";
+  }
+  return categories.find((c) => c.id === entry.categoryId)?.name ?? (entry.billId ? "Bills" : entry.debtId ? "Debts" : entry.installmentId ? "Installments" : "Uncategorized");
+}
+
+/** Income and spent during a month. Spent is money leaving net worth (see spentAmount); moving money between net-worth accounts is neither. */
+export function monthTotals(month: string, entries: SpentEntry[], outside: Set<string>) {
   const end = nextMonth(month);
   const inMonth = entries.filter((e) => e.date >= month && e.date < end);
-  const total = (type: Transaction["type"]) => inMonth.filter((e) => e.type === type).reduce((sum, e) => sum + e.amount, 0);
-  return { income: total("income"), expenses: total("expense") };
+  return {
+    income: inMonth.filter((e) => e.type === "income").reduce((sum, e) => sum + e.amount, 0),
+    spent: inMonth.reduce((sum, e) => sum + spentAmount(e, outside), 0),
+  };
 }
 
 /** Sum and count per type for today, the month of `today` and all entries: the Activity totals grid. */
@@ -178,25 +208,24 @@ export function periodTotals(entries: Pick<Transaction, "type" | "amount" | "dat
   return { today: sums((date) => date === today), month: sums((date) => date.slice(0, 7) === today.slice(0, 7)), all: sums(() => true) };
 }
 
-export type InsightEntry = Pick<Transaction, "type" | "amount" | "date" | "categoryId" | "billId" | "debtId" | "installmentId">;
-
-/** A month's expenses by category, biggest first. Payments carry no category, so they group as Bills, Debts or Installments; anything else uncategorized is Uncategorized. */
-export function spendingByCategory(month: string, entries: InsightEntry[], categories: Pick<Category, "id" | "name">[]): { name: string; amount: number }[] {
+/** A month's spent money by group, biggest first (see spendName). */
+export function spendingByCategory(month: string, entries: InsightEntry[], categories: Pick<Category, "id" | "name">[], outside: Set<string>): { name: string; amount: number }[] {
   const end = nextMonth(month);
   const totals = new Map<string, number>();
   for (const e of entries) {
-    if (e.type !== "expense" || e.date < month || e.date >= end) continue;
-    const name = categories.find((c) => c.id === e.categoryId)?.name ?? (e.billId ? "Bills" : e.debtId ? "Debts" : e.installmentId ? "Installments" : "Uncategorized");
-    totals.set(name, (totals.get(name) ?? 0) + e.amount);
+    const amount = spentAmount(e, outside);
+    if (amount === 0 || e.date < month || e.date >= end) continue;
+    const name = spendName(e, categories);
+    totals.set(name, (totals.get(name) ?? 0) + amount);
   }
   return [...totals].map(([name, amount]) => ({ name, amount })).sort((a, b) => b.amount - a.amount);
 }
 
-/** Income and expenses for the six months ending at `month`, oldest first. */
-export function monthlyTrend(month: string, entries: InsightEntry[]): { month: string; income: number; expenses: number }[] {
+/** Income and spent for the six months ending at `month`, oldest first. */
+export function monthlyTrend(month: string, entries: SpentEntry[], outside: Set<string>): { month: string; income: number; spent: number }[] {
   const months: string[] = [];
   for (let m = month, i = 0; i < 6; m = previousMonth(m), i++) months.unshift(m);
-  return months.map((m) => ({ month: m, ...monthTotals(m, entries) }));
+  return months.map((m) => ({ month: m, ...monthTotals(m, entries, outside) }));
 }
 
 /** The month before a "YYYY-MM-01" month. */

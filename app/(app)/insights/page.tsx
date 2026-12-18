@@ -1,14 +1,14 @@
-import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, asc, eq, gte, lte } from "drizzle-orm";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { cn } from "cn";
 import { LoadingBar } from "@/components/loading-bar";
 import { PageHeader } from "@/components/page-header";
-import { categories, transactions } from "@/db/schema";
+import { accounts, categories, transactions } from "@/db/schema";
 import { getUserId } from "@/lib/auth/server";
 import { withUser } from "@/lib/db";
-import { manilaMonth, monthChange, monthlyTrend, monthRange, monthTotals, previousMonth, spendingByCategory } from "@/lib/money";
+import { manilaMonth, monthChange, monthlyTrend, monthRange, monthTotals, outsideNetWorth, previousMonth, spendingByCategory } from "@/lib/money";
 import { getMoney } from "@/lib/settings";
 
 type Search = Promise<{ month?: string }>;
@@ -34,27 +34,30 @@ async function Insights({ searchParams }: { searchParams: Search }) {
   const asked = `${(await searchParams).month}-01`;
   // Anything that is not a real past or current month falls back to this month.
   const month = /^\d{4}-(0[1-9]|1[0-2])-01$/.test(asked) && asked <= thisMonth ? asked : thisMonth;
-  const trend = monthlyTrend(month, []);
+  const trend = monthlyTrend(month, [], new Set());
   // shortcut: loads six months of entries per request and sums them in JS, switch to SQL sums when a month passes a few thousand rows.
-  const { entries, userCategories } = await withUser(userId, async (tx) => ({
+  const { entries, userCategories, outside } = await withUser(userId, async (tx) => ({
     entries: await tx.select({
       type: transactions.type, amount: transactions.amount, date: transactions.date,
       categoryId: transactions.categoryId, billId: transactions.billId, debtId: transactions.debtId, installmentId: transactions.installmentId,
+      accountId: transactions.accountId, toAccountId: transactions.toAccountId, toName: transactions.toName,
+      setAsideBillId: transactions.setAsideBillId, setAsideDebtId: transactions.setAsideDebtId, setAsideGoalId: transactions.setAsideGoalId, setAsideInstallmentId: transactions.setAsideInstallmentId,
     }).from(transactions).where(and(
-      eq(transactions.userId, userId), inArray(transactions.type, ["income", "expense"]),
+      eq(transactions.userId, userId),
       gte(transactions.date, trend[0].month), lte(transactions.date, monthRange(month).to),
     )),
     userCategories: await tx.select({ id: categories.id, name: categories.name }).from(categories).where(eq(categories.userId, userId)).orderBy(asc(categories.name)),
+    outside: outsideNetWorth(await tx.select({ id: accounts.id, includeInNetWorth: accounts.includeInNetWorth }).from(accounts).where(eq(accounts.userId, userId))),
   }));
 
-  const { income, expenses } = monthTotals(month, entries);
-  const left = income - expenses;
-  const where = spendingByCategory(month, entries, userCategories);
+  const { income, spent } = monthTotals(month, entries, outside);
+  const left = income - spent;
+  const where = spendingByCategory(month, entries, userCategories, outside);
   const before = previousMonth(month);
-  const beforeBy = new Map(spendingByCategory(before, entries, userCategories).map((row) => [row.name, row.amount]));
-  const change = monthChange(expenses, monthTotals(before, entries).expenses);
-  const months = monthlyTrend(month, entries);
-  const tallest = Math.max(1, ...months.flatMap((m) => [m.income, m.expenses]));
+  const beforeBy = new Map(spendingByCategory(before, entries, userCategories, outside).map((row) => [row.name, row.amount]));
+  const change = monthChange(spent, monthTotals(before, entries, outside).spent);
+  const months = monthlyTrend(month, entries, outside);
+  const tallest = Math.max(1, ...months.flatMap((m) => [m.income, m.spent]));
 
   return (
     <div className="grid gap-4">
@@ -69,7 +72,7 @@ async function Insights({ searchParams }: { searchParams: Search }) {
       </div>
 
       <div className="grid grid-cols-3 gap-2">
-        {([["Income", income], ["Spent", expenses], ["Left", left]] as const).map(([label, amount]) => (
+        {([["Income", income], ["Spent", spent], ["Left", left]] as const).map(([label, amount]) => (
           <div key={label} className="rounded-xl border bg-surface px-3 py-2.5">
             <p className="text-xs text-muted-foreground">{label}</p>
             <p className="font-serif text-lg tabular-nums md:text-2xl">{money(amount)}</p>
@@ -80,7 +83,7 @@ async function Insights({ searchParams }: { searchParams: Search }) {
       <p className="rounded-xl bg-secondary px-4 py-3 text-sm leading-relaxed">
         {where.length === 0
           ? `No spending in ${monthName(month)}.`
-          : `You spent ${money(expenses)} in ${monthName(month)}${change ? `, ${change > 0 ? "up" : "down"} ${Math.abs(change)}% from ${monthName(before)}` : ""}. ${Math.round((where[0].amount / expenses) * 100)}% went to ${where[0].name}.${income > 0 ? ` You have ${money(left)} left of ${money(income)} income.` : ""}`}
+          : `You spent ${money(spent)} in ${monthName(month)}${change ? `, ${change > 0 ? "up" : "down"} ${Math.abs(change)}% from ${monthName(before)}` : ""}. ${Math.round((where[0].amount / spent) * 100)}% went to ${where[0].name}.${income > 0 ? ` You have ${money(left)} left of ${money(income)} income.` : ""}`}
       </p>
 
       <Link href={`/wrapped?month=${month.slice(0, 7)}`} className="-mt-2 flex min-h-11 items-center text-sm font-medium text-primary">Read {monthName(month)}&apos;s front page →</Link>
@@ -97,7 +100,7 @@ async function Insights({ searchParams }: { searchParams: Search }) {
                 <div key={row.name}>
                   <div className="mb-1 flex justify-between gap-2 text-sm">
                     <span>{row.name}</span>
-                    <span className="font-semibold tabular-nums">{money(row.amount)} · {Math.round((row.amount / expenses) * 100)}%</span>
+                    <span className="font-semibold tabular-nums">{money(row.amount)} · {Math.round((row.amount / spent) * 100)}%</span>
                   </div>
                   <div className="h-2.5 overflow-hidden rounded-full bg-secondary"><div className="h-full bg-primary" style={{ width: `${(row.amount / where[0].amount) * 100}%` }} /></div>
                   {delta !== null && delta !== 0 && (
@@ -116,7 +119,7 @@ async function Insights({ searchParams }: { searchParams: Search }) {
               <div key={m.month} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
                 <div className="flex h-full items-end gap-0.5">
                   <div className="w-2.5 rounded-t-sm bg-foreground md:w-3.5" style={{ height: `${(m.income / tallest) * 100}%` }} title={`Income ${money(m.income)}`} />
-                  <div className="w-2.5 rounded-t-sm bg-primary md:w-3.5" style={{ height: `${(m.expenses / tallest) * 100}%` }} title={`Spent ${money(m.expenses)}`} />
+                  <div className="w-2.5 rounded-t-sm bg-primary md:w-3.5" style={{ height: `${(m.spent / tallest) * 100}%` }} title={`Spent ${money(m.spent)}`} />
                 </div>
                 <span className={cn("text-[11px] text-muted-foreground", m.month === month && "font-semibold text-foreground")}>{shortName(m.month)}</span>
               </div>
@@ -127,7 +130,7 @@ async function Insights({ searchParams }: { searchParams: Search }) {
             <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-sm bg-primary" />Spent</span>
           </div>
           {/* The bars only show amounts on hover, so the chosen month's figures are also written out. */}
-          <p className="mt-2 text-sm tabular-nums">{shortName(month)}: Income {money(income)} · Spent {money(expenses)}</p>
+          <p className="mt-2 text-sm tabular-nums">{shortName(month)}: Income {money(income)} · Spent {money(spent)}</p>
         </section>
       </div>
       <p className="text-xs text-muted-foreground">Moves between your own accounts are left out.</p>

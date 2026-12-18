@@ -1,13 +1,13 @@
-import { and, asc, eq, gte, inArray, lte, min } from "drizzle-orm";
+import { and, asc, eq, gte, lte, min } from "drizzle-orm";
 import Link from "next/link";
 import { Suspense } from "react";
 import { LoadingBar } from "@/components/loading-bar";
 import { PageHeader } from "@/components/page-header";
 import { Box, DayBars, EditionTabs, Foot, Grid, Headline, Masthead, NothingPrinted, Pull, Row, Stats, Tabloid } from "@/components/tabloid";
-import { budgetMonths, categories, transactions } from "@/db/schema";
+import { accounts, budgetMonths, categories, transactions } from "@/db/schema";
 import { getUserId } from "@/lib/auth/server";
 import { withUser } from "@/lib/db";
-import { manilaMonth, monthRange, previousMonth } from "@/lib/money";
+import { manilaMonth, monthRange, outsideNetWorth, previousMonth } from "@/lib/money";
 import { getMoney } from "@/lib/settings";
 import { budgetCopy, dayCopy, monthCopy } from "@/lib/wrapped-copy";
 import { dayWrap } from "@/lib/wrapped-day";
@@ -48,16 +48,19 @@ async function Wrapped({ searchParams }: { searchParams: Search }) {
 
   const range = month ? { from: previousMonth(month), to: monthRange(month).to } : { from: day, to: day };
   // shortcut: loads the month and the one before into JS, switch to SQL sums when a month passes a few thousand rows.
-  const { entries, userCategories, limits, earliest } = await withUser(userId, async (tx) => ({
+  const { entries, userCategories, limits, earliest, outside } = await withUser(userId, async (tx) => ({
     entries: await tx.select({
       type: transactions.type, amount: transactions.amount, date: transactions.date, categoryId: transactions.categoryId,
       billId: transactions.billId, debtId: transactions.debtId, installmentId: transactions.installmentId, payee: transactions.payee,
+      accountId: transactions.accountId, toAccountId: transactions.toAccountId, toName: transactions.toName,
+      setAsideBillId: transactions.setAsideBillId, setAsideDebtId: transactions.setAsideDebtId, setAsideGoalId: transactions.setAsideGoalId, setAsideInstallmentId: transactions.setAsideInstallmentId,
     }).from(transactions).where(and(
-      eq(transactions.userId, userId), inArray(transactions.type, ["income", "expense"]),
+      eq(transactions.userId, userId),
       gte(transactions.date, range.from), lte(transactions.date, range.to),
     )),
     userCategories: await tx.select({ id: categories.id, name: categories.name, kind: categories.kind }).from(categories).where(eq(categories.userId, userId)).orderBy(asc(categories.name)),
     limits: month ? await tx.select({ categoryId: budgetMonths.categoryId, month: budgetMonths.month, budget: budgetMonths.budget }).from(budgetMonths).where(and(eq(budgetMonths.userId, userId), lte(budgetMonths.month, month))) : [],
+    outside: outsideNetWorth(await tx.select({ id: accounts.id, includeInNetWorth: accounts.includeInNetWorth }).from(accounts).where(eq(accounts.userId, userId))),
     earliest: (await tx.select({ date: min(transactions.date) }).from(transactions).where(eq(transactions.userId, userId)))[0].date,
   }));
 
@@ -68,7 +71,7 @@ async function Wrapped({ searchParams }: { searchParams: Search }) {
     const first = earliest && `${earliest.slice(0, 7)}-01`;
     const status = month === thisMonth ? "Month so far" : null;
     const title = monthName(month);
-    const wrap = monthWrap(month, entries, userCategories, limits, today);
+    const wrap = monthWrap(month, entries, userCategories, limits, today, outside);
     const copy = monthCopy(wrap, money, longMonth(month), longMonth(before));
     const budget = budgetCopy(wrap.budget, money);
     return (
@@ -112,7 +115,7 @@ async function Wrapped({ searchParams }: { searchParams: Search }) {
     );
   }
 
-  const wrap = dayWrap(day, entries, userCategories);
+  const wrap = dayWrap(day, entries, userCategories, outside);
   const copy = dayCopy(wrap, money);
   const status = day === today ? "Today so far" : null;
   const title = fullDate.format(new Date(day));

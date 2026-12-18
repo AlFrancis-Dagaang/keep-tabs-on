@@ -1,12 +1,13 @@
 import type { Transaction } from "@/db/schema";
+import type { InsightEntry } from "@/lib/money";
 
-// The shape of a Wrapped edition. Computed when the page opens from income and expense entries only: transfers are left out.
+// The shape of a Wrapped edition. Computed when the page opens from income, expense and transfer entries; spent is money leaving net worth.
 // Functions that return these (all pure, tested, amounts in centavos, dates "YYYY-MM-DD" on the Manila calendar):
-//   dayWrap(date, entries, categories)                    in lib/wrapped-day.ts
-//   monthWrap(month, entries, categories, limits, today)  in lib/wrapped-month.ts  (month is "YYYY-MM-01")
+//   dayWrap(date, entries, categories, outside)           in lib/wrapped-day.ts
+//   monthWrap(month, entries, categories, limits, today, outside)  in lib/wrapped-month.ts  (month is "YYYY-MM-01")
 // Copy for the page lives in lib/wrapped-copy.ts.
 
-export type WrapEntry = Pick<Transaction, "type" | "amount" | "date" | "categoryId" | "billId" | "debtId" | "installmentId" | "payee">;
+export type WrapEntry = InsightEntry & Pick<Transaction, "payee">;
 
 export type WrapRow = { name: string; amount: number };
 // A "What" (payee) seen more than once, with how many times and what it came to.
@@ -16,7 +17,7 @@ export type DayWrap = {
   date: string;
   income: number;
   spent: number;
-  entries: number; // income and expense entries that day
+  entries: number; // income, expense and counted transfer entries that day
   top: WrapRow | null; // biggest single expense: its What, else its category, else Bills / Debts / Installments / Uncategorized
   categories: WrapRow[]; // biggest first, grouped as Insights groups them
   payments: { kind: "Bill" | "Debt" | "Installment"; count: number; amount: number }[]; // linked payments, only kinds that occurred

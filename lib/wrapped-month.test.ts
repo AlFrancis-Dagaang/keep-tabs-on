@@ -4,14 +4,15 @@ import { monthWrap } from "./wrapped-month";
 import type { WrapEntry } from "./wrapped";
 
 const month = "2026-11-01";
+const none = new Set<string>();
 const categories = [
   { id: "food", name: "Food", kind: "spending" as const },
   { id: "fun", name: "Fun", kind: "spending" as const },
   { id: "pay", name: "Salary", kind: "income" as const },
 ];
 const entry = (date: string, amount: number, extra: Partial<WrapEntry> = {}): WrapEntry =>
-  ({ type: "expense", amount, date, categoryId: null, billId: null, debtId: null, installmentId: null, payee: null, ...extra });
-const wrap = (entries: WrapEntry[], today = "2026-12-05", limits: BudgetLimit[] = []) => monthWrap(month, entries, categories, limits, today);
+  ({ type: "expense", amount, date, categoryId: null, billId: null, debtId: null, installmentId: null, accountId: "a", toAccountId: null, toName: null, setAsideBillId: null, setAsideDebtId: null, setAsideGoalId: null, setAsideInstallmentId: null, payee: null, ...extra });
+const wrap = (entries: WrapEntry[], today = "2026-12-05", limits: BudgetLimit[] = []) => monthWrap(month, entries, categories, limits, today, none);
 
 describe("monthWrap", () => {
   it("is all zeros and nulls for a month with no entries", () => {
@@ -32,7 +33,7 @@ describe("monthWrap", () => {
 
   it("counts the whole month once it is past", () => {
     expect(wrap([entry("2026-11-30", 300)]).days).toBe(30);
-    expect(monthWrap("2026-02-01", [], categories, [], "2026-12-05").perDay).toHaveLength(28);
+    expect(monthWrap("2026-02-01", [], categories, [], "2026-12-05", none).perDay).toHaveLength(28);
   });
 
   it("picks the earliest day and expense on a tie", () => {
@@ -59,6 +60,15 @@ describe("monthWrap", () => {
     expect(w.budget).toEqual({ limited: 2, kept: 1, worst: { name: "Food", amount: 500 } });
     const kept = wrap([entry("2026-11-02", 100, { categoryId: "food" })], "2026-12-05", limits);
     expect(kept.budget).toEqual({ limited: 2, kept: 2, worst: null });
+  });
+
+  it("counts a set-aside to an outside account and skips a payment from it", () => {
+    const outside = new Set(["jar"]);
+    const w = monthWrap(month, [
+      entry("2026-11-02", 1000, { type: "transfer", toAccountId: "jar", setAsideBillId: "b1" }),
+      entry("2026-11-20", 1000, { billId: "b1", accountId: "jar" }),
+    ], categories, [], "2026-12-05", outside);
+    expect(w).toMatchObject({ spent: 1000, categories: [{ name: "Bills", amount: 1000 }], biggestDay: { date: "2026-11-02", amount: 1000 } });
   });
 
   it("ignores transfers and counts a grouped expense (one row) once", () => {
