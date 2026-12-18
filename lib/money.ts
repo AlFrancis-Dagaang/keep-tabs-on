@@ -160,9 +160,9 @@ export function budgetHistory(thisMonth: string, categories: Pick<Category, "id"
   return months.reverse();
 }
 
-export type InsightEntry = Pick<Transaction, "type" | "amount" | "date" | "categoryId" | "billId" | "debtId" | "installmentId" | "accountId" | "toAccountId" | "toName" | "setAsideBillId" | "setAsideDebtId" | "setAsideGoalId" | "setAsideInstallmentId">;
+export type InsightEntry = Pick<Transaction, "type" | "amount" | "date" | "categoryId" | "billId" | "debtId" | "installmentId" | "received" | "accountId" | "toAccountId" | "toName" | "setAsideBillId" | "setAsideDebtId" | "setAsideGoalId" | "setAsideInstallmentId">;
 
-type SpentEntry = Pick<InsightEntry, "type" | "amount" | "date" | "accountId" | "toAccountId" | "toName">;
+type SpentEntry = Pick<InsightEntry, "type" | "amount" | "date" | "accountId" | "toAccountId" | "toName" | "received">;
 
 /** The ids of accounts left out of net worth. */
 export function outsideNetWorth(accounts: { id: string; includeInNetWorth: boolean }[]): Set<string> {
@@ -188,23 +188,31 @@ export function spendName(entry: InsightEntry, categories: Pick<Category, "id" |
   return categories.find((c) => c.id === entry.categoryId)?.name ?? (entry.billId ? "Bills" : entry.debtId ? "Debts" : entry.installmentId ? "Installments" : "Uncategorized");
 }
 
-/** Income and spent during a month. Spent is money leaving net worth (see spentAmount); moving money between net-worth accounts is neither. */
+/** Income (not what was received from someone) and spent during a month. Spent is money leaving net worth (see spentAmount); moving money between net-worth accounts is neither. */
 export function monthTotals(month: string, entries: SpentEntry[], outside: Set<string>) {
   const end = nextMonth(month);
   const inMonth = entries.filter((e) => e.date >= month && e.date < end);
   return {
-    income: inMonth.filter((e) => e.type === "income").reduce((sum, e) => sum + e.amount, 0),
+    income: inMonth.filter((e) => e.type === "income" && !e.received).reduce((sum, e) => sum + e.amount, 0),
     spent: inMonth.reduce((sum, e) => sum + spentAmount(e, outside), 0),
   };
 }
 
-/** Sum and count per type for today, the month of `today` and all entries: the Activity totals grid. */
-export function periodTotals(entries: Pick<Transaction, "type" | "amount" | "date">[], today: string) {
-  const sums = (inPeriod: (date: string) => boolean) =>
-    Object.fromEntries((["expense", "income", "transfer"] as const).map((type) => {
-      const own = entries.filter((e) => e.type === type && inPeriod(e.date));
-      return [type, { sum: own.reduce((total, e) => total + e.amount, 0), count: own.length }];
-    })) as Record<Transaction["type"], { sum: number; count: number }>;
+/** Whether an entry is money received from someone: flagged income, or a transfer from an account outside net worth into a net-worth one. */
+function isReceived(e: Pick<SpentEntry, "type" | "accountId" | "toAccountId" | "received">, outside: Set<string>): boolean {
+  return e.type === "income" ? e.received : e.type === "transfer" && outside.has(e.accountId) && !!e.toAccountId && !outside.has(e.toAccountId);
+}
+
+/** Sum and count per type for today, the month of `today` and all entries: the Activity totals grid. Income leaves out received money, which has its own row. */
+export function periodTotals(entries: Pick<SpentEntry, "type" | "amount" | "date" | "accountId" | "toAccountId" | "received">[], today: string, outside: Set<string>) {
+  const tally = (own: typeof entries) => ({ sum: own.reduce((total, e) => total + e.amount, 0), count: own.length });
+  const sums = (inPeriod: (date: string) => boolean) => {
+    const inside = entries.filter((e) => inPeriod(e.date));
+    return {
+      ...(Object.fromEntries((["expense", "income", "transfer"] as const).map((type) => [type, tally(inside.filter((e) => e.type === type && !(type === "income" && e.received)))])) as Record<Transaction["type"], { sum: number; count: number }>),
+      received: tally(inside.filter((e) => isReceived(e, outside))),
+    };
+  };
   return { today: sums((date) => date === today), month: sums((date) => date.slice(0, 7) === today.slice(0, 7)), all: sums(() => true) };
 }
 

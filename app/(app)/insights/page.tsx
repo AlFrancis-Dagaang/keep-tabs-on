@@ -40,7 +40,7 @@ async function Insights({ searchParams }: { searchParams: Search }) {
     entries: await tx.select({
       type: transactions.type, amount: transactions.amount, date: transactions.date,
       categoryId: transactions.categoryId, billId: transactions.billId, debtId: transactions.debtId, installmentId: transactions.installmentId,
-      accountId: transactions.accountId, toAccountId: transactions.toAccountId, toName: transactions.toName,
+      received: transactions.received, accountId: transactions.accountId, toAccountId: transactions.toAccountId, toName: transactions.toName,
       setAsideBillId: transactions.setAsideBillId, setAsideDebtId: transactions.setAsideDebtId, setAsideGoalId: transactions.setAsideGoalId, setAsideInstallmentId: transactions.setAsideInstallmentId,
     }).from(transactions).where(and(
       eq(transactions.userId, userId),

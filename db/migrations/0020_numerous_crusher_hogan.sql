@@ -1,0 +1,1 @@
+ALTER TABLE "transactions" ADD COLUMN "received" boolean DEFAULT false NOT NULL;

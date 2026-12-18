@@ -11,7 +11,7 @@ const categories = [
   { id: "pay", name: "Salary", kind: "income" as const },
 ];
 const entry = (date: string, amount: number, extra: Partial<WrapEntry> = {}): WrapEntry =>
-  ({ type: "expense", amount, date, categoryId: null, billId: null, debtId: null, installmentId: null, accountId: "a", toAccountId: null, toName: null, setAsideBillId: null, setAsideDebtId: null, setAsideGoalId: null, setAsideInstallmentId: null, payee: null, ...extra });
+  ({ type: "expense", amount, date, categoryId: null, billId: null, debtId: null, installmentId: null, accountId: "a", toAccountId: null, toName: null, setAsideBillId: null, setAsideDebtId: null, setAsideGoalId: null, setAsideInstallmentId: null, payee: null, received: false, ...extra });
 const wrap = (entries: WrapEntry[], today = "2026-12-05", limits: BudgetLimit[] = []) => monthWrap(month, entries, categories, limits, today, none);
 
 describe("monthWrap", () => {

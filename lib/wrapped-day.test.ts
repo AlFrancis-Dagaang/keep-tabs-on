@@ -8,11 +8,16 @@ const cats = [
   { id: "food", name: "Food" },
   { id: "fun", name: "Fun" },
 ];
-const e = (o: Partial<WrapEntry>): WrapEntry => ({ type: "expense", amount: 100, date: day, categoryId: null, billId: null, debtId: null, installmentId: null, accountId: "a", toAccountId: null, toName: null, setAsideBillId: null, setAsideDebtId: null, setAsideGoalId: null, setAsideInstallmentId: null, payee: null, ...o });
+const e = (o: Partial<WrapEntry>): WrapEntry => ({ type: "expense", amount: 100, date: day, categoryId: null, billId: null, debtId: null, installmentId: null, accountId: "a", toAccountId: null, toName: null, setAsideBillId: null, setAsideDebtId: null, setAsideGoalId: null, setAsideInstallmentId: null, payee: null, received: false, ...o });
 
 describe("dayWrap", () => {
   it("is all zeros for an empty day", () => {
     expect(dayWrap(day, [], cats, none)).toEqual({ date: day, income: 0, spent: 0, entries: 0, top: null, categories: [], payments: [], repeat: null });
+  });
+
+  it("leaves received money out of income but still counts the entry", () => {
+    const w = dayWrap(day, [e({ type: "income", amount: 5000 }), e({ type: "income", amount: 700, received: true })], cats, none);
+    expect(w).toMatchObject({ income: 5000, entries: 2 });
   });
 
   it("counts income only", () => {

@@ -38,7 +38,7 @@ export function dayWrap(date: string, entries: WrapEntry[], categories: Pick<Cat
 
   return {
     date,
-    income: sum(incomes),
+    income: sum(incomes.filter((e) => !e.received)),
     spent: sum(counted),
     entries: new Set([...incomes, ...expenses, ...counted]).size,
     top,

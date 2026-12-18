@@ -11,7 +11,7 @@ import { balancesAfterEdit, formatDate, installmentDueAfterRemove, isLinked, max
 import { deletePhoto, savePhoto } from "@/lib/photo";
 import { getMoney } from "@/lib/settings";
 
-const fields = ["type", "accountId", "toAccountId", "toName", "categoryId", "amount", "date", "payee", "note", "setAside", "paidTo"] as const;
+const fields = ["type", "accountId", "toAccountId", "toName", "categoryId", "amount", "date", "payee", "note", "setAside", "paidTo", "received"] as const;
 type Field = (typeof fields)[number];
 
 export type FormState = {
@@ -107,8 +107,8 @@ export async function saveEntry(_: FormState, formData: FormData): Promise<FormS
       setAsideGoalId: kind === "goal" ? itemId : null,
     };
     const row = entry.type === "transfer"
-      ? { ...entry, ...link, categoryId: null, toAccountId: entry.toAccountId || null, toName: entry.toName || null }
-      : { ...entry, toAccountId: null, toName: null, setAsideBillId: null, setAsideDebtId: null, setAsideInstallmentId: null, setAsideGoalId: null };
+      ? { ...entry, ...link, received: false, categoryId: null, toAccountId: entry.toAccountId || null, toName: entry.toName || null }
+      : { ...entry, received: entry.type === "income" && values.received === "1", toAccountId: null, toName: null, setAsideBillId: null, setAsideDebtId: null, setAsideInstallmentId: null, setAsideGoalId: null };
     if (id) {
       // An edit can lower the old account, the new one or a transfer's target, so every account is rechecked.
       const short = balancesAfterEdit(accounts, entries, id, row);

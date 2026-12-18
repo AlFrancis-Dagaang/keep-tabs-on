@@ -13,7 +13,7 @@ export async function loadBalances(tx: Tx, userId: string, { lock = false } = {}
   const entries = await tx
     .select({
       id: transactions.id, type: transactions.type, amount: transactions.amount, accountId: transactions.accountId, toAccountId: transactions.toAccountId, toName: transactions.toName,
-      date: transactions.date, categoryId: transactions.categoryId, billId: transactions.billId, debtId: transactions.debtId,
+      received: transactions.received, date: transactions.date, categoryId: transactions.categoryId, billId: transactions.billId, debtId: transactions.debtId,
     })
     .from(transactions).where(eq(transactions.userId, userId));
   const withBalance = rows.map((account) => ({ ...account, balance: balanceOf(account, entries) }));

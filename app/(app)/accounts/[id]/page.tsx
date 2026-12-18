@@ -48,7 +48,7 @@ async function AccountHistory({ params, searchParams }: { params: Promise<{ id: 
     // shortcut: loads every entry of the account, add paging when one account passes a few thousand rows.
     rows: await tx
       .select({
-        id: transactions.id, type: transactions.type, amount: transactions.amount, date: transactions.date, createdAt: transactions.createdAt, payee: transactions.payee, note: transactions.note,
+        id: transactions.id, type: transactions.type, amount: transactions.amount, date: transactions.date, createdAt: transactions.createdAt, payee: transactions.payee, received: transactions.received, note: transactions.note,
         accountId: transactions.accountId, toAccountId: transactions.toAccountId, categoryId: transactions.categoryId, account: accounts.name, toAccount: toAccounts.name, toName: transactions.toName, paidTo: transactions.paidTo,
         category: categories.name, billId: transactions.billId, debtId: transactions.debtId, goalId: transactions.goalId, installmentId: transactions.installmentId,
         setAsideBillId: transactions.setAsideBillId, setAsideDebtId: transactions.setAsideDebtId, setAsideGoalId: transactions.setAsideGoalId, setAsideInstallmentId: transactions.setAsideInstallmentId,

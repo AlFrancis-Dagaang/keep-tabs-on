@@ -81,3 +81,5 @@ One line per file, newest last: `- [Title](path) — one-line hook`
 - [T-40](tasks/T-40.md) — DROPPED. Memories: a gallery of entries with photos, grouped by month, thumbnails only, tiles open the entry page
 - [T-41](tasks/T-41.md) — A List | Photos toggle on Activity: a grid of entries with photos grouped by month, same filters and pager, replaces the dropped Memories page
 - [T-42](tasks/T-42.md) — Spent counts what leaves net worth: expenses from net-worth accounts plus transfers and set-asides out of net worth; payments from outside accounts are recorded but not counted again
+- [T-43](tasks/T-43.md) — Received from someone is not income: a `received` flag on income entries (set by "Someone else…" as the source, editable), skipped by income totals and counted apart as Received
+- [T-44](tasks/T-44.md) — Set aside ignores paid and finished items: paid-off debts, completed installments and done goals drop out; a partly paid debt shows set-aside minus payments

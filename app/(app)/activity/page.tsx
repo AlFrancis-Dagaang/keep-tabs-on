@@ -23,7 +23,7 @@ import { getUserId } from "@/lib/auth/server";
 import { loadBalances } from "@/lib/balances";
 import { loadSetAsideItems } from "@/lib/set-aside";
 import { withUser } from "@/lib/db";
-import { formatDate, isLinked, likePattern, monthRange, parseRange, periodTotals, setAsideOf } from "@/lib/money";
+import { formatDate, isLinked, likePattern, monthRange, outsideNetWorth, parseRange, periodTotals, setAsideOf } from "@/lib/money";
 
 import { DeleteEntry, EntryForm } from "./entry-form";
 import { getMoney } from "@/lib/settings";
@@ -36,7 +36,7 @@ const toAccounts = alias(accounts, "to_accounts");
 type Search = Promise<{ type?: string; from?: string; to?: string; all?: string; q?: string; page?: string; view?: string }>;
 type Item = { name: string; amount: number };
 type Money = (centavos: number) => string;
-type Row = Pick<Transaction, "type" | "payee" | "paidTo" | "note" | "toName" | "billId" | "debtId" | "goalId" | "installmentId" | "setAsideBillId" | "setAsideDebtId" | "setAsideGoalId" | "setAsideInstallmentId"> & { id: string; date: string; amount: number; photo: string | null; items: Item[]; setAsideName?: string | null; account: string; toAccount: string | null; category: string | null; categoryIcon: string | null };
+type Row = Pick<Transaction, "type" | "payee" | "paidTo" | "note" | "toName" | "billId" | "debtId" | "goalId" | "installmentId" | "setAsideBillId" | "setAsideDebtId" | "setAsideGoalId" | "setAsideInstallmentId" | "received"> & { id: string; date: string; amount: number; photo: string | null; items: Item[]; setAsideName?: string | null; account: string; toAccount: string | null; category: string | null; categoryIcon: string | null };
 
 // The parts of a grouped expense, opened by a click on "N items".
 function Members({ items, money }: { items: Item[]; money: Money }) {
@@ -64,7 +64,7 @@ const details = {
         {row.paidTo && <span className="text-muted-foreground"> · To {row.paidTo}</span>}
         {row.photo && <Camera className="ml-2 inline size-4 align-text-bottom text-muted-foreground" role="img" aria-label="Has a photo" />}
       </span>
-      {row.payee && <span className="block text-sm text-muted-foreground">{categoryName(row)}</span>}
+      {(row.payee || row.received) && <span className="block text-sm text-muted-foreground">{row.received && "Received"}{row.received && row.payee && " · "}{row.payee && categoryName(row)}</span>}
       {row.items.length > 0 && <Members items={row.items} money={money} />}
     </TableCell>
   ),
@@ -113,7 +113,7 @@ async function Activity({ searchParams }: { searchParams: Search }) {
     const page = Math.min(Math.max(Math.floor(Number(search.page)) || 1, 1), Math.max(Math.ceil(matching / per), 1));
     const rows = await tx
       .select({
-        id: transactions.id, type: transactions.type, accountId: transactions.accountId, toAccountId: transactions.toAccountId, categoryId: transactions.categoryId, amount: transactions.amount, date: transactions.date, createdAt: transactions.createdAt, payee: transactions.payee,
+        id: transactions.id, type: transactions.type, accountId: transactions.accountId, toAccountId: transactions.toAccountId, categoryId: transactions.categoryId, amount: transactions.amount, date: transactions.date, createdAt: transactions.createdAt, payee: transactions.payee, received: transactions.received,
         note: transactions.note, photo: transactions.photo, toName: transactions.toName, paidTo: transactions.paidTo,
         account: accounts.name, toAccount: toAccounts.name, category: categories.name, categoryIcon: categories.icon, billId: transactions.billId, debtId: transactions.debtId, goalId: transactions.goalId, installmentId: transactions.installmentId,
         setAsideBillId: transactions.setAsideBillId, setAsideDebtId: transactions.setAsideDebtId, setAsideGoalId: transactions.setAsideGoalId, setAsideInstallmentId: transactions.setAsideInstallmentId,
@@ -127,10 +127,10 @@ async function Activity({ searchParams }: { searchParams: Search }) {
       .limit(per).offset((page - 1) * per);
     // A day can straddle two pages, so its subtotal is summed over the whole day, not the rows shown.
     const dayTotals = !rows.length || photos ? [] : await tx
-      .select({ date: transactions.date, type: transactions.type, sum: sql<number>`coalesce(sum(${transactions.amount}), 0)::float8`, n: count() })
+      .select({ date: transactions.date, type: transactions.type, received: transactions.received, sum: sql<number>`coalesce(sum(${transactions.amount}), 0)::float8`, n: count() })
       .from(transactions).leftJoin(categories, eq(transactions.categoryId, categories.id))
       .where(and(where, inArray(transactions.date, [...new Set(rows.map((row) => row.date))])))
-      .groupBy(transactions.date, transactions.type);
+      .groupBy(transactions.date, transactions.type, transactions.received);
     const parts = !rows.length || photos ? [] : await tx.select().from(transactionItems).where(inArray(transactionItems.transactionId, rows.map((row) => row.id))).orderBy(asc(transactionItems.position));
     return {
       balances: await loadBalances(tx, userId),
@@ -155,18 +155,18 @@ async function Activity({ searchParams }: { searchParams: Search }) {
     return n > 1 ? `${href}${href.includes("?") ? "&" : "?"}page=${n}` : href;
   };
   const cols = columns[type ?? "all"];
-  const grid = periodTotals(balances.entries, today);
+  const grid = periodTotals(balances.entries, today, outsideNetWorth(balances.accounts));
   const dayLine = (day: string) => {
     const own = dayTotals.filter((d) => d.date === day);
-    const parts = [["expense", "Spent", "−"], ["income", "Income", ""], ["transfer", "Moved", ""]].flatMap(([t, label, sign]) => {
-      const found = own.find((d) => d.type === t);
+    const parts = ([["expense", "Spent", "−", false], ["income", "Income", "", false], ["income", "Received", "", true], ["transfer", "Moved", "", false]] as const).flatMap(([t, label, sign, received]) => {
+      const found = own.find((d) => d.type === t && d.received === received);
       return found ? [`${label} ${sign}${money(found.sum)}`] : [];
     });
     return `${own.reduce((sum, d) => sum + d.n, 0)} ${own.reduce((sum, d) => sum + d.n, 0) === 1 ? "entry" : "entries"} · ${parts.join(" · ")}`;
   };
   // The hero figure comes from all entries in the range, whatever the type filter shows.
   const inRange = balances.entries.filter((entry) => (!from || entry.date >= from) && (!to || entry.date <= to));
-  const total = (t: Transaction["type"]) => inRange.filter((entry) => entry.type === t).reduce((sum, entry) => sum + entry.amount, 0);
+  const total = (t: Transaction["type"]) => inRange.filter((entry) => entry.type === t && !entry.received).reduce((sum, entry) => sum + entry.amount, 0);
   const monthName = from && monthRange(`${from.slice(0, 8)}01`).to === to && from.endsWith("-01") ? new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "UTC" }).format(new Date(`${from}T00:00:00Z`)) : undefined;
   const heroLabel = monthName ? `Spent in ${monthName}` : isToday ? "Spent today" : from || to ? "Spent in this range" : "Spent, all dates";
   const days = [...new Set(rows.map((row) => row.date))];
@@ -195,7 +195,7 @@ async function Activity({ searchParams }: { searchParams: Search }) {
           {/* Desktop only: phones have the hero. Always all three periods, whatever the filters say. */}
           <div className="mb-4 hidden overflow-hidden rounded-xl border bg-surface md:grid md:grid-cols-[7rem_repeat(3,1fr)]">
             {["", "Today", "This month", "All time"].map((head) => <div key={head} className="bg-secondary px-4 py-2 text-right text-xs tracking-wide text-muted-foreground uppercase first:text-left">{head}</div>)}
-            {([["expense", "Expense", "−"], ["income", "Income", ""], ["transfer", "Transfer", ""]] as const).map(([t, label, sign]) => (
+            {([["expense", "Expense", "−"], ["income", "Income", ""], ["received", "Received", ""], ["transfer", "Transfer", ""]] as const).map(([t, label, sign]) => (
               <Fragment key={t}>
                 <div className="border-t px-4 py-3 text-sm font-medium">{label}</div>
                 {([grid.today, grid.month, grid.all] as const).map((period, i) => (
@@ -250,7 +250,7 @@ async function Activity({ searchParams }: { searchParams: Search }) {
                         tone={row.type === "income" ? "income" : undefined}
                         icon={row.type === "transfer" ? <Tile><ArrowLeftRight className="size-5" /></Tile> : <CategoryIcon icon={row.categoryIcon} size={42} />}
                         title={name}
-                        sub={[row.category && row.payee ? row.category : null, where, row.note].filter(Boolean).join(" · ")}
+                        sub={[row.received ? "Received" : null, row.category && row.payee ? row.category : null, where, row.note].filter(Boolean).join(" · ")}
                         amount={`${sign}${money(row.amount)}`}
                         href={`/activity/${row.id}`}
                         chevron

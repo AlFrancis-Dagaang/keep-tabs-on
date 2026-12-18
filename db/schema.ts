@@ -182,6 +182,7 @@ export const transactions = pgTable(
     categoryId: uuid("category_id").references(() => categories.id, { onDelete: "set null" }),
     toName: text("to_name"), // transfers only: someone outside the accounts, instead of toAccountId
     payee: text(),
+    received: boolean().notNull().default(false), // income only: money from someone else, not earnings; income totals skip it
     note: text(),
     billId: uuid("bill_id").references(() => bills.id, { onDelete: "set null" }), // bill payments: expenses with no category
     debtId: uuid("debt_id").references(() => debts.id, { onDelete: "set null" }), // debt payments: expenses with no category

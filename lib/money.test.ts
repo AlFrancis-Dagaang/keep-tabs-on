@@ -224,7 +224,7 @@ describe("budget", () => {
 });
 
 const links = { setAsideBillId: null, setAsideDebtId: null, setAsideGoalId: null, setAsideInstallmentId: null };
-const spend = (over: Partial<InsightEntry>): InsightEntry => ({ type: "expense", amount: 100, date: "2026-11-05", categoryId: null, billId: null, debtId: null, installmentId: null, accountId: "bank", toAccountId: null, toName: null, ...links, ...over });
+const spend = (over: Partial<InsightEntry>): InsightEntry => ({ type: "expense", amount: 100, date: "2026-11-05", categoryId: null, billId: null, debtId: null, installmentId: null, accountId: "bank", toAccountId: null, toName: null, received: false, ...links, ...over });
 const outside = new Set(["jar"]);
 
 describe("outsideNetWorth", () => {
@@ -285,6 +285,14 @@ describe("monthTotals", () => {
     ], outside)).toEqual({ income: 1000, spent: 200 });
   });
 
+  it("leaves received money out of income, and a transfer from an outside account is not income", () => {
+    expect(monthTotals("2026-11-01", [
+      spend({ type: "income", amount: 1000 }),
+      spend({ type: "income", amount: 700, received: true }), // a friend paying back
+      spend({ type: "transfer", amount: 400, accountId: "jar", toAccountId: "bank" }),
+    ], outside)).toEqual({ income: 1000, spent: 0 });
+  });
+
   it("counts a transfer to someone else as spent", () => {
     expect(monthTotals("2026-11-01", [spend({ type: "transfer", amount: 30000, date: "2026-11-15", toName: "Mom" })], outside)).toEqual({ income: 0, spent: 30000 });
   });
@@ -300,22 +308,36 @@ describe("monthTotals", () => {
 });
 
 describe("periodTotals", () => {
+  const plain = { accountId: "bank", toAccountId: null, received: false };
   it("sums and counts each type for today, this month and all time", () => {
     const totals = periodTotals([
-      { type: "expense", amount: 100, date: "2026-12-05" },
-      { type: "expense", amount: 200, date: "2026-12-01" }, // earlier this month
-      { type: "expense", amount: 400, date: "2026-11-30" }, // last month
-      { type: "income", amount: 1000, date: "2026-12-05" },
-      { type: "transfer", amount: 50, date: "2026-12-02" },
-    ], "2026-12-05");
-    expect(totals.today).toEqual({ expense: { sum: 100, count: 1 }, income: { sum: 1000, count: 1 }, transfer: { sum: 0, count: 0 } });
+      { ...plain, type: "expense", amount: 100, date: "2026-12-05" },
+      { ...plain, type: "expense", amount: 200, date: "2026-12-01" }, // earlier this month
+      { ...plain, type: "expense", amount: 400, date: "2026-11-30" }, // last month
+      { ...plain, type: "income", amount: 1000, date: "2026-12-05" },
+      { ...plain, type: "transfer", amount: 50, date: "2026-12-02" },
+    ], "2026-12-05", outside);
+    expect(totals.today).toEqual({ expense: { sum: 100, count: 1 }, income: { sum: 1000, count: 1 }, transfer: { sum: 0, count: 0 }, received: { sum: 0, count: 0 } });
     expect(totals.month.expense).toEqual({ sum: 300, count: 2 });
     expect(totals.month.transfer).toEqual({ sum: 50, count: 1 });
     expect(totals.all.expense).toEqual({ sum: 700, count: 3 });
   });
 
+  it("counts received income and a transfer from an outside account into net worth as received, apart from income", () => {
+    const base = { date: "2026-12-05", accountId: "bank", toAccountId: null, received: false };
+    const totals = periodTotals([
+      { ...base, type: "income", amount: 1000 },
+      { ...base, type: "income", amount: 300, received: true },
+      { ...base, type: "transfer", amount: 200, accountId: "jar", toAccountId: "bank" }, // outside to net worth
+      { ...base, type: "transfer", amount: 50, toAccountId: "jar" }, // net worth to outside: not received
+    ], "2026-12-05", outside);
+    expect(totals.today.income).toEqual({ sum: 1000, count: 1 });
+    expect(totals.today.received).toEqual({ sum: 500, count: 2 });
+    expect(totals.today.transfer).toEqual({ sum: 250, count: 2 });
+  });
+
   it("is all zeros with no entries", () => {
-    expect(periodTotals([], "2026-12-05").all.income).toEqual({ sum: 0, count: 0 });
+    expect(periodTotals([], "2026-12-05", outside).all.income).toEqual({ sum: 0, count: 0 });
   });
 });
 
