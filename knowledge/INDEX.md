@@ -85,3 +85,5 @@ One line per file, newest last: `- [Title](path) — one-line hook`
 - [T-44](tasks/T-44.md) — Set aside ignores paid and finished items: paid-off debts, completed installments and done goals drop out; a partly paid debt shows set-aside minus payments
 - [T-45](tasks/T-45.md) — Set aside by account, and Free to use: each item's money grouped by the account it sits in, per-account Balance, Set aside and Free to use, a before-tracking account on the item forms
 - [T-46](tasks/T-46.md) — Net worth check: the month's change in net worth should equal income + received − spent; a pure check and one line on Overview when it is off
+- [T-47](tasks/T-47.md) — Paste a message into a pending entry: a Pending page and a `pending_imports` table, a Haiku 5.5 extractor (AI SDK 7 + Zod via AI Gateway) that reads amount, direction, date and reference, and an `ai_usage` log; a pending row changes no figure
+- [T-49](tasks/T-49.md) — Account sender: an optional sender email on accounts; the Gmail OAuth work is removed because the owner's own Apps Script will push mail to the app (T-50), so the app holds no Google token
