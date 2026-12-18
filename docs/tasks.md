@@ -342,3 +342,132 @@ Status: todo
 - [ ] Nothing found shows a message that says why and what to try
 - [ ] Unchanged: List view, totals grid, balance math, every figure, the entry page, photo storage and the photo route, schema, the sidebar
 - [ ] `pnpm lint`, `pnpm test` and `pnpm build` pass; `docs/design.md` describes it; the nine UX-laws questions answered in the plan and again before `/validate`; looked at signed in on dev at 390px and desktop, with real photos
+
+## T-42: Spent counts what leaves net worth
+Status: done
+- [x] `monthTotals` (lib/money.ts) counts as spent: an expense from a net-worth account, a transfer or set-aside from a net-worth account to an account not in net worth, and a transfer from a net-worth account to someone else. It counts nothing for an expense from a not-in-net-worth account or a transfer between two net-worth accounts
+- [x] Unit tests cover each case, including a set-aside followed by a bill paid from that not-in-net-worth account (counted once, in the month of the set-aside)
+- [x] Overview, Insights and, where built, Wrapped use it for spent, "left" (income − spent) and spending by category, where a set-aside shows under Bills, Debts, Installments or Goals by its For item
+- [x] A payment from a not-in-net-worth account still shows in Activity and the item's history, lowers the balance and marks the bill, debt or installment paid
+- [x] Unchanged: balance math and the >= 0 checks, budget figures, the Activity totals grid, schema
+- [x] `pnpm lint`, `pnpm test` and `pnpm build` pass; `docs/design.md` describes the definitions
+
+## T-43: Received from someone is not income
+Status: todo
+- [ ] Choosing "Someone else…" in From on Add entry saves an income entry marked "received from someone"; the balance goes up as before
+- [ ] Editing an income entry has a "Received from someone" switch, so old entries can be corrected
+- [ ] Income totals (Overview, Insights, Wrapped, `monthTotals`) skip received entries; Activity labels them "Received" with the name and the totals grid counts them apart from Income
+- [ ] A transfer from a not-in-net-worth account into a net-worth account counts as received, not income
+- [ ] Unchanged: balance math and the >= 0 checks, every other figure
+- [ ] `pnpm lint`, `pnpm test` (DB tests 3 times) and `pnpm build` pass; additive migration on dev; `docs/design.md` describes it; the nine UX-laws questions answered in the plan and again before `/validate`
+
+## T-44: Set aside ignores paid and finished items
+Status: todo
+- [ ] A paid-off debt, a completed installment and a done goal are left out of the Set aside page and its Total
+- [ ] A partly paid debt shows its set-aside minus the payments made, never below 0; a bill still resets on its cycle
+- [ ] Removing or editing a payment puts the figure back; the payment itself stays in Activity and the item's history
+- [ ] Unit tests cover paid-off, partly paid, completed installment and done goal; the page is checked against my real data on dev
+- [ ] Unchanged: balances, the >= 0 checks, the transfers themselves, schema
+- [ ] `pnpm lint`, `pnpm test` (DB tests 3 times) and `pnpm build` pass
+
+## T-45: Set aside by account, and Free to use
+Status: todo
+- [ ] Each Set aside row shows the account its money sits in (the transfer's To account); an item split across accounts shows each with its amount
+- [ ] The page groups by account with a subtotal; the overall Total is unchanged
+- [ ] Each account card and page shows Balance, Set aside and Free to use (balance − set aside in that account); display only, balances never split
+- [ ] An amount set aside before tracking picks an account once on the item's form, or shows "Not assigned"
+- [ ] Unchanged: balance math and the >= 0 checks, the transfer form, every other figure
+- [ ] `pnpm lint`, `pnpm test` (DB tests 3 times) and `pnpm build` pass; additive migration on dev; `docs/design.md` describes it; the nine UX-laws questions answered in the plan and again before `/validate`; looked at signed in on dev at 390px and desktop
+
+## T-46: Net worth check
+Status: todo
+- [ ] A function checks a month: the change in net worth equals income + received − spent; unit tests have one case that matches and one that does not
+- [ ] Overview shows nothing when it holds, and one line "Net worth is off by ₱X this month" when it does not
+- [ ] Run on my real dev data: it holds for the month, or each difference is explained
+- [ ] Unchanged: every figure
+- [ ] `pnpm lint`, `pnpm test` and `pnpm build` pass
+
+## T-47: Paste a message into a pending entry
+Status: todo
+- [ ] Additive migration adds `pending_imports` (source, external id unique per user, account, amount, direction, date, reference, original text, status) and `ai_usage` (time, model, tokens, feature)
+- [ ] A Pending page (sidebar and phone More) has "Paste a message": pick an account, paste text, and a pending row shows amount, direction, date and reference beside the original text
+- [ ] The extractor (AI SDK + Zod, Haiku 5.5 through AI Gateway, model string checked in the current docs) reads 10 or more real redacted bank and GCash messages with amount and direction right every time; the fixtures are in the tests
+- [ ] Each model call writes an `ai_usage` row; a monthly budget is set in AI Gateway and shows in its dashboard
+- [ ] A pending row changes no balance, budget or report
+- [ ] `pnpm lint`, `pnpm test` (DB tests 3 times) and `pnpm build` pass; additive migration on dev; keys only in Vercel env and `.env.local` for dev
+
+## T-48: Confirm, skip and look-alikes
+Status: todo
+- [ ] Confirm opens the entry form prefilled (account, type, amount, date); I pick category and What; it saves through the existing save, so the >= 0 check applies, and the row becomes confirmed
+- [ ] Skip marks a row skipped; neither Confirm nor Skip can run twice on a row
+- [ ] The same external id or reference pasted twice is not added again and says "already saved"
+- [ ] A row with the same account, amount and direction within a day of an existing entry is flagged "Looks like …" with "Same, skip" and "Import anyway"
+- [ ] Entries made from a pending row carry their source (email or GCash text) and Activity shows it; manual entries show none
+- [ ] `pnpm lint`, `pnpm test` (DB tests 3 times) and `pnpm build` pass; additive migration on dev; the nine UX-laws questions answered in the plan and again before `/validate`
+
+## T-49: Account sender and Gmail connect
+Status: todo
+- [ ] The account form has an optional "Sender" field (an email address), saved on the account
+- [ ] Settings has Connect Gmail (read-only Google permission) and shows "Connected as …" with Disconnect
+- [ ] The refresh token is stored encrypted, never in plain text in the database or logs; Disconnect deletes it
+- [ ] Google's current rules for how long a refresh token lasts for this app's status are read and written in the plan; if it expires within days, the fix is part of this task
+- [ ] Unchanged: sign-in, RLS, every figure
+- [ ] `pnpm lint`, `pnpm test` and `pnpm build` pass; additive migration on dev; Google and encryption secrets only in Vercel env and `.env.local` for dev
+
+## T-50: Scan Gmail: now, nightly and backfill
+Status: todo
+- [ ] "Scan now" on the Pending page reads mail from my accounts' senders for the last 3 days and creates pending rows by Gmail id
+- [ ] A Gmail id already saved is skipped before the model is called; each email is saved as it is processed, so a scan stopped halfway can run again with no doubles
+- [ ] A Vercel Schedule runs the same scan at 11 pm Manila time as me (not as a request user); the page shows "Last scan: time, N new, N already saved" and what failed, if anything
+- [ ] "Backfill" takes 1 to 6 months and runs in background batches, so one function timeout cannot lose the run; progress shows ("120 of 400 read") and overlapping the nightly scan creates no doubles
+- [ ] After the first backfill the AI Gateway total is checked and written in the plan outcome
+- [ ] `pnpm lint`, `pnpm test` (DB tests 3 times) and `pnpm build` pass; run on real emails on dev
+
+## T-51: GCash texts from the iPhone
+Status: todo
+- [ ] A protected endpoint (secret in a header) takes a GCash text and creates a pending row, deduped by the GCash reference number
+- [ ] A call with a wrong or missing secret gets 401 and writes nothing
+- [ ] The iPhone Shortcut (message from GCash, send the text) is set up; a real GCash payment shows as pending with no tap from me, or the outcome records that it needs a tap each time
+- [ ] `pnpm lint`, `pnpm test` and `pnpm build` pass
+
+## T-52: Telegram bot: reach and menu
+Status: todo
+- [ ] A Telegram bot (webhook to the app) answers only my Telegram id; another account gets no reply and nothing is written
+- [ ] Each update id is saved and a repeated one is ignored
+- [ ] Menu buttons: Accounts (balances, net worth, set aside, free to use), Pending (count), This week (income, spent, left), all computed from the database
+- [ ] The bot token and my Telegram id are in Vercel env only
+- [ ] `pnpm lint`, `pnpm test` and `pnpm build` pass; tried from a second Telegram account
+
+## T-53: Bot: nightly buttons, undo and alerts
+Status: todo
+- [ ] At night the bot lists pending rows, each with category buttons; tapping one saves the entry through the existing save and replies "Saved" with the account balance and an Undo button
+- [ ] A save that would break the >= 0 rule replies "Not saved" and says why
+- [ ] Look-alike rows show "Same, skip" and "Import anyway"; Undo removes the entry through the existing remove and the row returns to pending
+- [ ] /scan runs a scan and replies "N new, N already saved"; a failed scan or an expired Gmail permission messages me
+- [ ] The nightly net worth check (T-46) messages me when it is off
+- [ ] `pnpm lint`, `pnpm test` (DB tests 3 times) and `pnpm build` pass
+
+## T-54: Bot: type to log, edit and ask
+Status: todo
+- [ ] Typing "ate 500 mcdo" shows a card (amount, type, category, What, today, last-used account) with Confirm, Change account, Edit and Cancel; nothing is saved until Confirm
+- [ ] Editing or removing by typing ("change the mcdo to 450") shows before and after on a card first
+- [ ] "How much on food this week?" is answered with numbers from SQL, equal to the app's page
+- [ ] The model can only call the app's existing save actions; a test shows a write without Confirm is refused
+- [ ] Each call writes an `ai_usage` row; replies have a maximum length and there is a daily call limit
+- [ ] `pnpm lint`, `pnpm test` and `pnpm build` pass
+
+## T-55: Bot: cost and analysis
+Status: todo
+- [ ] /cost replies with today and this month, split by feature, from `ai_usage`, priced from one constant checked against current prices
+- [ ] "Why am I overspending?" is answered by Sonnet 5.5 from a short SQL summary (category totals, versus budget, changes, free to use), and every number quoted equals the app's
+- [ ] Analysis never receives raw entries; a test shows the prompt stays under a set size
+- [ ] `pnpm lint`, `pnpm test` and `pnpm build` pass
+
+## T-56: Bot: bills, debts, goals, installments, budget and accounts
+Status: todo
+- [ ] The bot can pay a bill, debt or installment, add money to a goal and set a budget limit, each through the existing action with a confirm card first, and each with Undo
+- [ ] "Pay Meralco" suggests the account holding its set-aside and warns when I pick another
+- [ ] A payment from a not-in-net-worth account replies "Recorded. Not counted as spent, it was counted when set aside"
+- [ ] The bot can add, edit and remove an account with a confirm card; removing asks me to type the account's name
+- [ ] RLS and the >= 0 checks are unchanged, and a refused change says why
+- [ ] `pnpm lint`, `pnpm test` and `pnpm build` pass
