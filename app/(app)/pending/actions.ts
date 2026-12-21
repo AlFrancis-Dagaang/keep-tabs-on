@@ -75,7 +75,7 @@ export async function skipPending(id: string): Promise<{ ok: true } | { error: s
   return { ok: true };
 }
 
-/** Leaves a request for the Gmail script, which checks every 5 minutes. It reads and changes nothing else. */
+/** Leaves a request for the Gmail script, which checks every 15 minutes. It reads and changes nothing else. */
 export async function requestScan(): Promise<{ ok: true }> {
   const userId = await getUserId();
   await withUser(userId, (tx) => saveScanRequest(tx, userId));

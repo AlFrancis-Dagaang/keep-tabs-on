@@ -5,7 +5,7 @@
 const WAIT_MS = 13000; // the free model allows about 5 requests a minute; set to 0 for a paid model
 const DAYS = 3;
 const MAX_ERRORS_IN_A_ROW = 2;
-const POLL_MINUTES = 5; // how often Scan now is looked for; Apps Script allows 1, 5, 10, 15 or 30
+const POLL_MINUTES = 15; // how often Scan now is looked for; Apps Script allows 1, 5, 10, 15 or 30
 
 function call(path, method, payload) {
   const props = PropertiesService.getScriptProperties();
@@ -107,7 +107,7 @@ function installNightlyTrigger() {
   ScriptApp.newTrigger("nightly").timeBased().everyDays(1).atHour(23).nearMinute(0).inTimezone("Asia/Manila").create();
 }
 
-// The 5-minute trigger: asks the app whether Scan now was pressed and scans if so. No press, no scan, no model call.
+// The 15-minute trigger: asks the app whether Scan now was pressed and scans if so. No press, no scan, no model call.
 function checkForScan() {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(0)) return; // a scan is running; the press is still waiting, not lost

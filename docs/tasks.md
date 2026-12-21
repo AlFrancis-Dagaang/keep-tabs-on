@@ -484,8 +484,8 @@ Status: done
 
 ## T-58: Scan now
 Status: todo
-- [ ] `/pending` has a "Scan now" button; pressing it records a request and the page says the script will pick it up within 5 minutes; while a request waits the button is disabled and says "Requested…"
-- [ ] A script in my Google account checks for a request every 5 minutes; when one is waiting it runs the same scan as the nightly run (last 3 days) and reports it; no request means no scan and no model call
+- [ ] `/pending` has a "Scan now" button; pressing it records a request and the page says the script will pick it up within 15 minutes; while a request waits the button is disabled and says "Requested…"
+- [ ] A script in my Google account checks for a request every 15 minutes; when one is waiting it runs the same scan as the nightly run (last 3 days) and reports it; no request means no scan and no model call
 - [ ] A request is claimed once: the check clears it atomically, so two checks at the same instant start one scan, and a press during a running scan starts one more scan afterwards, never two at once
 - [ ] The nightly run and a requested run never overlap (the script takes a lock and skips when another run holds it)
 - [ ] The check route needs the secret like the other `/api/ingest` routes: no or a wrong secret gets 401 and clears nothing; with the secret or owner id unset it gets 503

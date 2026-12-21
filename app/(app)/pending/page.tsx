@@ -70,7 +70,7 @@ async function Pending() {
           </p>
           <ScanNow requested={scanRequested} />
         </div>
-        {scanRequested && <p className="text-xs">Scan requested. The script picks it up within 5 minutes; reload to see the result.</p>}
+        {scanRequested && <p className="text-xs">Scan requested. The script picks it up within 15 minutes; reload to see the result.</p>}
         {setupOpen && <p className="text-xs">Setup: your user id is {userId}</p>}
       </div>
       {accountList.length === 0 ? (
