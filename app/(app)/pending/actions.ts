@@ -53,7 +53,7 @@ export async function pasteMessage(_: FormState, formData: FormData): Promise<Fo
     // shortcut: a check then an insert, so two pastes at the same instant could both pass; one user, so add a partial unique index if it ever matters.
     if (result.ok && result.reference && (await referenceSaved(tx, userId, owned, result.reference))) duplicate = true;
     else if (result.ok) {
-      await tx.insert(pendingImports).values({ userId, source: "paste", accountId: owned, amount: result.amount, direction: result.direction, date: result.date, reference: result.reference, originalText: text });
+      await tx.insert(pendingImports).values({ userId, source: "paste", accountId: owned, amount: result.amount, direction: result.direction, date: result.date, reference: result.reference, summaryTitle: result.title, summaryDetail: result.detail, originalText: text });
     }
   });
   if (duplicate) return { values, errors: { form: "Already saved." } };

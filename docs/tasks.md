@@ -472,3 +472,12 @@ Status: todo
 - [ ] The bot can add, edit and remove an account with a confirm card; removing asks me to type the account's name
 - [ ] RLS and the >= 0 checks are unchanged, and a refused change says why
 - [ ] `pnpm lint`, `pnpm test` and `pnpm build` pass
+
+## T-57: Pending summary
+Status: done
+- [x] The extractor also returns a short title (who or what the money went to or came from) and a detail (channel and kind, e.g. "InstaPay transfer"), both optional; code trims and caps them (title 60, detail 80); a model that returns neither still gives a row
+- [x] Both are saved on `pending_imports` for a Gmail email and for a pasted message; rows made before this task keep both empty
+- [x] `/pending` shows the title, the detail and the reference in a Summary column instead of the raw text; "Show email" opens the original text in place and "Hide email" closes it; a row with no summary shows the first 120 characters of the text, with the same toggle
+- [x] Confirm opens the same prefilled form (dialog on a computer, sheet on a phone) with Note prefilled as `title · detail · ref N` (parts that exist), at most 200 characters, editable before it saves; the saved note is what I leave in the field
+- [x] The prompt never puts the amount, date or a full account number in the title or detail, and the 15 redacted fixtures still give the same amount, direction, date and reference
+- [x] `pnpm lint`, `pnpm test` (DB tests 3 times) and `pnpm build` pass; the migration is additive on dev; the nine UX-laws questions answered in the plan and again before the validate pass

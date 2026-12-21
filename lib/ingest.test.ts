@@ -16,7 +16,7 @@ function model(fields: object = {}) {
     doGenerate: async () => {
       calls++;
       return {
-        content: [{ type: "text", text: JSON.stringify({ isTransaction: true, amount: "840.00", direction: "out", date: "2026-12-17", reference: "R1", ...fields }) }],
+        content: [{ type: "text", text: JSON.stringify({ isTransaction: true, amount: "840.00", direction: "out", date: "2026-12-17", reference: "R1", title: "Jollibee", detail: "MariCard debit", ...fields }) }],
         finishReason: { unified: "stop", raw: undefined },
         usage: { inputTokens: { total: 600, noCache: 600, cacheRead: undefined, cacheWrite: undefined }, outputTokens: { total: 40, text: 40, reasoning: undefined } },
         warnings: [],
@@ -45,9 +45,20 @@ describe.skipIf(!process.env.DATABASE_URL)("ingestEmail", () => {
     const m = model({ date: null });
     try {
       expect(await ingestEmail(user, mail("g1"), { model: m.mock })).toBe("saved");
-      expect(await rows(user)).toMatchObject([{ source: "gmail", externalId: "g1", accountId: account.id, amount: 84_000, direction: "out", date: "2026-12-18", reference: "R1", status: "pending" }]);
+      expect(await rows(user)).toMatchObject([{ source: "gmail", externalId: "g1", accountId: account.id, amount: 84_000, direction: "out", date: "2026-12-18", reference: "R1", summaryTitle: "Jollibee", summaryDetail: "MariCard debit", status: "pending" }]);
       expect(await ingestEmail(user, mail("g1"), { model: m.mock })).toBe("already-saved");
       expect(m.calls()).toBe(1);
+    } finally {
+      await cleanup(user);
+    }
+  });
+
+  it("stores null for the summary when the model gives neither", async () => {
+    const user = randomUUID();
+    await addAccount(user, "alerts@bank.com");
+    try {
+      expect(await ingestEmail(user, mail("g1"), { model: model({ title: null, detail: null }).mock })).toBe("saved");
+      expect(await rows(user)).toMatchObject([{ summaryTitle: null, summaryDetail: null }]);
     } finally {
       await cleanup(user);
     }

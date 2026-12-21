@@ -1,0 +1,97 @@
+<!doctype html>
+<!-- Covers: Pending summary (proposed, not a task yet). Throwaway mock: the Pending list shows a one-line summary the AI wrote (who, what, channel) instead of the whole email; "Show email" opens the original. Confirm opens the prefilled entry form with the summary in Note. Sample data only (the three rows from the first Gmail run). -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prototype: pending summary</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Source+Serif+4:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#faf9f5;--surface:#fff;--raised:#f0eee6;--line:#e3e1d8;--fg:#1f1e1c;--muted:#6e6b63;--clay:#c96442;--warn:#9a5b12}
+@media (prefers-color-scheme:dark){:root{--bg:#1f1f1e;--surface:#262624;--raised:#30302e;--line:#3a3a37;--fg:#eceae3;--muted:#a3a19a;--warn:#e0a458}}
+*{box-sizing:border-box}body{margin:0;background:#cfc9bb;font-family:"Instrument Sans",system-ui,sans-serif;color:var(--fg);padding:24px}
+h2{font:600 15px "Instrument Sans";margin:0 0 4px}.note{font-size:12.5px;color:#444;margin:0 0 10px;max-width:760px}
+.sec{max-width:1180px;margin:0 auto 34px}.g{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start}
+.desk{background:var(--bg);border-radius:10px;border:5px solid #111;padding:16px;flex:1 1 560px;min-width:0}
+.phone{background:var(--bg);border-radius:26px;border:7px solid #111;padding:14px;width:340px;flex:none}
+.hd h1{font:500 24px "Source Serif 4",serif;margin:0}.hd small{display:block;font:400 13px "Source Serif 4",serif;color:var(--muted);margin-bottom:10px}
+.btn{min-height:36px;border:1px solid var(--line);border-radius:10px;background:var(--surface);display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 14px;font:500 13.5px "Instrument Sans";color:var(--fg);cursor:pointer}
+.phone .btn{min-height:44px}.btn.pri{background:var(--clay);color:#fff;border-color:var(--clay)}.btn.ghost{border-color:transparent;background:transparent;color:var(--muted)}
+table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:13.5px}
+th{font-weight:500;color:var(--muted);text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}td{padding:10px;vertical-align:top;border-bottom:1px solid var(--line)}tr:last-child td{border-bottom:0}
+.amt{text-align:right;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}.mut{color:var(--muted)}.raw{font-size:12px;color:var(--muted);max-width:360px;white-space:pre-wrap}
+.sum b{display:block;font-size:14px}.sum span{font-size:12.5px;color:var(--muted)}
+.lnk{background:none;border:0;padding:6px 0;color:var(--clay);font:500 12.5px "Instrument Sans";cursor:pointer}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.card .top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.card .top b{font-size:15px}.card .acts{display:flex;gap:8px;margin-top:10px}
+.mini{font-size:12px;color:var(--muted)}.raw.sm{max-width:none;margin-top:6px;padding:8px;background:var(--raised);border-radius:8px}
+.scrim{background:rgba(0,0,0,.45);border-radius:6px;padding:26px 18px;display:grid;place-items:center}
+.dlg{background:var(--bg);border:1px solid var(--line);border-radius:14px;width:100%;max-width:440px;padding:16px}
+.dlg h3{font:500 20px "Source Serif 4",serif;margin:0 0 2px}.dlg .sub{font-size:12.5px;color:var(--muted);margin-bottom:12px}
+.f{margin-bottom:10px}.f label{display:block;font-size:12px;color:var(--muted);margin-bottom:3px}.f .in{min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:10px 12px;font-size:14px}
+.f .in.hl{border-color:var(--clay);box-shadow:0 0 0 2px color-mix(in srgb,var(--clay) 25%,transparent)}.row2{display:flex;gap:10px}.row2 .f{flex:1}
+.sheet{background:var(--bg);border-radius:18px 18px 0 0;border:1px solid var(--line);padding:14px;margin:60px -6px -6px}.grab{width:40px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 10px}
+.tag{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--muted);margin-left:6px}.old{opacity:.95}
+</style></head><body>
+
+<div class="sec">
+  <h2>1 · Today: the whole email in the list</h2>
+  <p class="note">What /pending shows now. The Message column is the raw email, so each row is a wall of text and the useful part (who, what) is buried.</p>
+  <div class="g">
+    <div class="desk old">
+      <div class="hd"><h1>Pending</h1><small>Messages waiting to become entries.</small></div>
+      <table><tr><th>Date</th><th>Account</th><th style="text-align:right">Amount</th><th>Reference</th><th>Message</th><th></th></tr>
+        <tr><td>Dec 19</td><td>PAYROLL</td><td class="amt">−₱300.00</td><td>739763</td><td class="raw">Dear AL, You have successfully submitted your InstaPay Funds Transfer request with the following details. Interbank Funds Transfer Transaction Details Confirmation Number R1635314082604 Transaction Date and Time Saturday, Dec 19 2026; 02:46:16 PM (GMT +8) Transfer From XXXX-XXXX-331 (PAYROLL) Transfer To 01XXXXX32586 Bank Name GoTyme Transfer Amount PHP 300.00 Service Fee PHP 0.00 … Important Reminders: &amp;#x2022; We will never ask for your bank details … (about 1,400 more characters)</td><td><button class="btn pri">Confirm</button> <button class="btn ghost">Skip</button></td></tr>
+        <tr><td>Dec 19</td><td>Maribank</td><td class="amt">+₱480.00</td><td>986498</td><td class="raw">New email 96 --&gt; Dear ~AL FRANCIS D, You have received a funds transfer to your account. Transaction time: 19 Dec 2026 17:58 Transfer from: BPI / VYBE by BPI - 4388 Transfer to: ~AL FRANCIS D - 8592 …</td><td><button class="btn pri">Confirm</button> <button class="btn ghost">Skip</button></td></tr>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="sec">
+  <h2>2 · Proposed: one-line summary, email on demand</h2>
+  <p class="note">The AI returns a short title and a detail line (who or where, and the channel). The Message column becomes Summary. "Show email" opens the original text in place, so nothing is lost. Same table and phone cards as today, one column changes.</p>
+  <div class="g">
+    <div class="desk">
+      <div class="hd"><h1>Pending</h1><small>Messages waiting to become entries.</small></div>
+      <table><tr><th>Date</th><th>Account</th><th style="text-align:right">Amount</th><th>Summary</th><th></th></tr>
+        <tr><td>Dec 19</td><td>PAYROLL</td><td class="amt">−₱300.00</td><td class="sum"><b>Sent to GoTyme</b><span>InstaPay · ref 739763</span><br><button class="lnk" data-raw="r1">Show email</button><div class="raw" id="r1" hidden>Dear AL, You have successfully submitted your InstaPay Funds Transfer request … Transfer To 01XXXXX32586 Bank Name GoTyme Transfer Amount PHP 300.00 …</div></td><td><button class="btn pri" data-open="d1">Confirm</button> <button class="btn ghost">Skip</button></td></tr>
+        <tr><td>Dec 19</td><td>Maribank</td><td class="amt">+₱480.00</td><td class="sum"><b>From BPI / VYBE</b><span>Transfer received · ref 986498</span><br><button class="lnk" data-raw="r2">Show email</button><div class="raw" id="r2" hidden>You have received a funds transfer to your account. Transaction time: 19 Dec 2026 17:58 Transfer from: BPI / VYBE by BPI - 4388 …</div></td><td><button class="btn pri" data-open="d1">Confirm</button> <button class="btn ghost">Skip</button></td></tr>
+        <tr><td>Dec 19</td><td>Maribank</td><td class="amt">−₱90.45</td><td class="sum"><b>SM Hypermarket Eton</b><span>MariCard debit · no reference</span><br><button class="lnk" data-raw="r3">Show email</button><div class="raw" id="r3" hidden>Your MariCard Debit transaction was successful: Transaction Amount: PHP 90.45 Merchant: SM HYPERMARKET ETON …</div></td><td><button class="btn pri" data-open="d1">Confirm</button> <button class="btn ghost">Skip</button></td></tr>
+      </table>
+    </div>
+    <div class="phone">
+      <div class="hd"><h1>Pending</h1><small>Messages waiting to become entries.</small></div>
+      <div class="card"><div class="top"><b>Sent to GoTyme</b><b>−₱300.00</b></div><div class="mini">PAYROLL · Dec 19 · InstaPay · ref 739763</div><button class="lnk" data-raw="p1">Show email</button><div class="raw sm" id="p1" hidden>Dear AL, You have successfully submitted your InstaPay Funds Transfer request …</div><div class="acts"><button class="btn pri">Confirm</button><button class="btn ghost">Skip</button></div></div>
+      <div class="card"><div class="top"><b>SM Hypermarket Eton</b><b>−₱90.45</b></div><div class="mini">Maribank · Dec 19 · MariCard debit</div><button class="lnk">Show email</button><div class="acts"><button class="btn pri">Confirm</button><button class="btn ghost">Skip</button></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="sec" id="d1">
+  <h2>3 · Confirm opens the entry form, with the summary in Note</h2>
+  <p class="note">Same form as today (a dialog on a computer, a bottom sheet on a phone), so you can edit anything before it saves. New: Note is prefilled from the summary and you can change it. Nothing is created until "Confirm entry".</p>
+  <div class="g">
+    <div class="desk"><div class="scrim"><div class="dlg">
+      <h3>Confirm entry</h3><div class="sub">From a Gmail message · Dec 19</div>
+      <div class="row2"><div class="f"><label>Type</label><div class="in">Expense</div></div><div class="f"><label>Amount</label><div class="in">300.00</div></div></div>
+      <div class="row2"><div class="f"><label>Account</label><div class="in">PAYROLL</div></div><div class="f"><label>Date</label><div class="in">Dec 19, 2026</div></div></div>
+      <div class="f"><label>Category</label><div class="in mut">Pick a category</div></div>
+      <div class="f"><label>Note <span class="tag">from the email</span></label><div class="in hl">Sent to GoTyme · InstaPay · ref 739763</div></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn ghost">Cancel</button><button class="btn pri">Confirm entry</button></div>
+    </div></div></div>
+    <div class="phone" style="padding-bottom:0;overflow:hidden;height:560px">
+      <div class="hd"><h1>Pending</h1></div>
+      <div class="sheet"><div class="grab"></div>
+        <h3 style="font:500 20px 'Source Serif 4',serif;margin:0 0 8px">Confirm entry</h3>
+        <div class="f"><label>Amount</label><div class="in">300.00</div></div>
+        <div class="f"><label>Account</label><div class="in">PAYROLL</div></div>
+        <div class="f"><label>Category</label><div class="in mut">Pick a category</div></div>
+        <div class="f"><label>Note <span class="tag">from the email</span></label><div class="in hl">Sent to GoTyme · InstaPay · ref 739763</div></div>
+        <button class="btn pri" style="width:100%">Confirm entry</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll("[data-raw]").forEach((b)=>b.addEventListener("click",()=>{const el=document.getElementById(b.dataset.raw);el.hidden=!el.hidden;b.textContent=el.hidden?"Show email":"Hide email"}));
+document.querySelectorAll("[data-open]").forEach((b)=>b.addEventListener("click",()=>document.getElementById(b.dataset.open).scrollIntoView({behavior:"smooth"})));
+</script>
+</body></html>

@@ -38,7 +38,7 @@ export async function ingestEmail(userId: string, email: Email, deps: { model?: 
     if (!result.ok) return;
     if (result.reference && (await referenceSaved(tx, userId, accountId, result.reference))) return void (status = "duplicate-reference");
     // On conflict covers two runs reading the same id at once: one row, the loser reports already-saved.
-    const inserted = await tx.insert(pendingImports).values({ userId, source: "gmail", externalId: email.id, accountId, amount: result.amount, direction: result.direction, date: result.date, reference: result.reference, originalText: text })
+    const inserted = await tx.insert(pendingImports).values({ userId, source: "gmail", externalId: email.id, accountId, amount: result.amount, direction: result.direction, date: result.date, reference: result.reference, summaryTitle: result.title, summaryDetail: result.detail, originalText: text })
       .onConflictDoNothing().returning({ id: pendingImports.id });
     if (inserted.length === 0) status = "already-saved";
   });

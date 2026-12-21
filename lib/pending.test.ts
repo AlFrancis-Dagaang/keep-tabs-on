@@ -5,13 +5,40 @@ import { describe, expect, it } from "vitest";
 import { accounts, pendingImports, transactions } from "../db/schema";
 import { loadBalances } from "./balances";
 import { withUser } from "./db";
-import { claimPending, referenceSaved } from "./pending";
+import { claimPending, pendingNote, referenceSaved, summaryLine } from "./pending";
 import { monthTotals, netWorth, outsideNetWorth } from "./money";
 
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 
 const row = (userId: string, accountId: string, externalId: string | null) =>
   ({ userId, source: "gmail", accountId, amount: 84_000, direction: "out", date: "2026-12-17", originalText: "text", externalId }) as const;
+
+describe("pendingNote", () => {
+  it("joins the title, detail and reference that exist", () => {
+    expect(pendingNote({ summaryTitle: "GoTyme", summaryDetail: "InstaPay transfer", reference: "739763" })).toBe("GoTyme · InstaPay transfer · ref 739763");
+    expect(pendingNote({ summaryTitle: "GoTyme", summaryDetail: null, reference: "739763" })).toBe("GoTyme · ref 739763");
+    expect(pendingNote({ summaryTitle: null, summaryDetail: "InstaPay transfer", reference: null })).toBe("InstaPay transfer");
+  });
+
+  it("is empty with nothing, and cut to 200 characters", () => {
+    expect(pendingNote({ summaryTitle: null, summaryDetail: null, reference: null })).toBe("");
+    expect(pendingNote({ summaryTitle: "T".repeat(60), summaryDetail: "D".repeat(80), reference: "R".repeat(100) })).toHaveLength(200);
+  });
+});
+
+describe("summaryLine", () => {
+  it("keeps short text as it is", () => {
+    expect(summaryLine("You paid 5")).toBe("You paid 5");
+  });
+
+  it("cuts long text at 120 characters with an ellipsis", () => {
+    expect(summaryLine("x".repeat(300))).toBe(`${"x".repeat(120)}…`);
+  });
+
+  it("collapses newlines and runs of spaces", () => {
+    expect(summaryLine("  Hi\n\nJuan,\r\n  you   paid ")).toBe("Hi Juan, you paid");
+  });
+});
 
 // Runs against the dev database as app_user, like rls.test.ts.
 describe.skipIf(!process.env.DATABASE_URL)("pending imports", () => {

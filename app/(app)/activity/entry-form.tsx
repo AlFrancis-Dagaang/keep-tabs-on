@@ -35,11 +35,11 @@ type EditableEntry = Pick<Transaction, "id" | "type" | "amount" | "date" | "acco
 const phoneSheet = "inset-0 top-0 left-0 flex h-dvh max-h-none w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 p-0 sm:max-w-none";
 
 // A pending message being confirmed: it seeds a new entry's first values and rides along as the hidden pendingId. Amount is centavos.
-export type Prefill = { pendingId: string; accountId: string; type: Transaction["type"]; amount: number; date: string };
+export type Prefill = { pendingId: string; accountId: string; type: Transaction["type"]; amount: number; date: string; note?: string };
 
 const prefillValues = (prefill: Prefill): NonNullable<FormState["values"]> => ({
   type: prefill.type, accountId: prefill.accountId, toAccountId: "", toName: "", categoryId: "",
-  amount: toInput(prefill.amount), date: prefill.date, payee: "", note: "", setAside: "", paidTo: "", received: "",
+  amount: toInput(prefill.amount), date: prefill.date, payee: "", note: prefill.note ?? "", setAside: "", paidTo: "", received: "",
 });
 
 /** "Add entry" with no entry; "Edit" with one. `floating` swaps the button for the round + that hovers over every phone page. With `prefill` it has no button: it opens on mount as "Confirm entry" and tells `onClose` when it closes. */

@@ -16,14 +16,26 @@ const answering = (text: string) =>
       warnings: [],
     }),
   });
-const reply = (fields: object) => answering(JSON.stringify({ isTransaction: true, amount: "1,234.50", direction: "out", date: "2026-12-17", reference: "R123", ...fields }));
+const reply = (fields: object) => answering(JSON.stringify({ isTransaction: true, amount: "1,234.50", direction: "out", date: "2026-12-17", reference: "R123", title: "Puregold", detail: "MariCard debit", ...fields }));
 
 describe("extractMessage with a mocked model", () => {
   it("turns a good answer into centavos, direction, date and reference, and reports tokens", async () => {
     expect(await extractMessage("text", "2026-12-18", { model: reply({}) })).toEqual({
-      ok: true, amount: 123450, direction: "out", date: "2026-12-17", dateGuessed: false, reference: "R123",
+      ok: true, amount: 123450, direction: "out", date: "2026-12-17", dateGuessed: false, reference: "R123", title: "Puregold", detail: "MariCard debit",
       usage: { inputTokens: 600, outputTokens: 40, generationId: null },
     });
+  });
+
+  it("still gives a row when the model returns neither a title nor a detail", async () => {
+    const result = await extractMessage("text", "2026-12-18", { model: reply({ title: null, detail: null }) });
+    expect(result).toMatchObject({ ok: true, amount: 123450, title: null, detail: null });
+  });
+
+  it("caps the title at 60 and the detail at 80, and trims and collapses whitespace", async () => {
+    const long = await extractMessage("text", "2026-12-18", { model: reply({ title: "T".repeat(100), detail: "D".repeat(100) }) });
+    expect(long).toMatchObject({ ok: true, title: "T".repeat(60), detail: "D".repeat(80) });
+    const messy = await extractMessage("text", "2026-12-18", { model: reply({ title: "  Pure\n gold   JR ", detail: "   " }) });
+    expect(messy).toMatchObject({ ok: true, title: "Pure gold JR", detail: null });
   });
 
   it("drops a currency sign from the amount", async () => {

@@ -16,3 +16,14 @@ export async function referenceSaved(tx: Tx, userId: string, accountId: string, 
     .where(and(eq(pendingImports.userId, userId), eq(pendingImports.accountId, accountId), eq(pendingImports.reference, reference))).limit(1);
   return found.length > 0;
 }
+
+/** The Note a Confirm starts with: title, detail and `ref N`, whichever exist, at most 200 characters. */
+export function pendingNote(row: { summaryTitle: string | null; summaryDetail: string | null; reference: string | null }): string {
+  return [row.summaryTitle, row.summaryDetail, row.reference && `ref ${row.reference}`].filter(Boolean).join(" · ").slice(0, 200);
+}
+
+/** The list's fallback for a row with no summary: the first 120 characters, whitespace collapsed. */
+export function summaryLine(text: string): string {
+  const flat = text.replace(/\s+/g, " ").trim();
+  return flat.length > 120 ? `${flat.slice(0, 120).trim()}…` : flat;
+}

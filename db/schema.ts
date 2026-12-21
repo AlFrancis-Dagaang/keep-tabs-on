@@ -262,6 +262,8 @@ export const pendingImports = pgTable(
     date: date({ mode: "string" }).notNull(),
     reference: text(),
     originalText: text("original_text").notNull(),
+    summaryTitle: text("summary_title"), // from the model, plain text; null for rows made before T-57
+    summaryDetail: text("summary_detail"),
     status: text({ enum: ["pending", "confirmed", "skipped"] }).notNull().default("pending"),
     entryId: uuid("entry_id").references(() => transactions.id, { onDelete: "set null" }), // the entry made on Confirm
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -274,6 +276,8 @@ export const pendingImports = pgTable(
     check("pending_imports_direction", sql`${t.direction} in ('in', 'out')`),
     check("pending_imports_status", sql`${t.status} in ('pending', 'confirmed', 'skipped')`),
     check("pending_imports_text", sql`length(${t.originalText}) <= 4000`),
+    check("pending_imports_summary_title", sql`${t.summaryTitle} is null or length(${t.summaryTitle}) <= 60`),
+    check("pending_imports_summary_detail", sql`${t.summaryDetail} is null or length(${t.summaryDetail}) <= 80`),
     ownRows(t.userId),
   ],
 ).enableRLS();

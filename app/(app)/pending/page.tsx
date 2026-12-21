@@ -28,7 +28,7 @@ async function Pending() {
   const userId = await getUserId();
   const { accountList, rows, balances, choices, setAsideItems, near, lastRun } = await withUser(userId, async (tx) => {
     const rows = await tx
-      .select({ id: pendingImports.id, accountId: pendingImports.accountId, date: pendingImports.date, amount: pendingImports.amount, direction: pendingImports.direction, reference: pendingImports.reference, text: pendingImports.originalText, account: accounts.name })
+      .select({ id: pendingImports.id, accountId: pendingImports.accountId, date: pendingImports.date, amount: pendingImports.amount, direction: pendingImports.direction, reference: pendingImports.reference, summaryTitle: pendingImports.summaryTitle, summaryDetail: pendingImports.summaryDetail, text: pendingImports.originalText, account: accounts.name })
       .from(pendingImports).innerJoin(accounts, eq(pendingImports.accountId, accounts.id))
       .where(and(eq(pendingImports.userId, userId), eq(pendingImports.status, "pending")))
       .orderBy(desc(pendingImports.createdAt));
