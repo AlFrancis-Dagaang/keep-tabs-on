@@ -2,10 +2,10 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { accounts, pendingImports, transactions } from "../db/schema";
+import { accounts, pendingImports, settings, transactions } from "../db/schema";
 import { loadBalances } from "./balances";
 import { withUser } from "./db";
-import { claimPending, pendingNote, referenceSaved, summaryLine } from "./pending";
+import { claimPending, claimScan, pendingNote, referenceSaved, requestScan, summaryLine } from "./pending";
 import { monthTotals, netWorth, outsideNetWorth } from "./money";
 
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
@@ -134,6 +134,54 @@ describe.skipIf(!process.env.DATABASE_URL)("pending imports", () => {
     } finally {
       await cleanup(a);
       await cleanup(b);
+    }
+  });
+});
+
+describe.skipIf(!process.env.DATABASE_URL)("Scan now request", () => {
+  const start = async () => {
+    const user = randomUUID();
+    await withUser(user, (tx) => tx.insert(settings).values({ userId: user }));
+    return user;
+  };
+  const stop = (user: string) => withUser(user, (tx) => tx.delete(settings).where(eq(settings.userId, user)));
+  const stamp = (user: string) => withUser(user, async (tx) => (await tx.select().from(settings).where(eq(settings.userId, user)))[0].scanRequestedAt);
+
+  it("is claimed once, then not again", async () => {
+    const user = await start();
+    try {
+      expect(await withUser(user, (tx) => claimScan(tx, user))).toBe(false); // nothing requested
+      await withUser(user, (tx) => requestScan(tx, user));
+      expect(await withUser(user, (tx) => claimScan(tx, user))).toBe(true);
+      expect(await withUser(user, (tx) => claimScan(tx, user))).toBe(false);
+    } finally {
+      await stop(user);
+    }
+  });
+
+  it("gives one true when two claims run at the same instant", async () => {
+    const user = await start();
+    try {
+      await withUser(user, (tx) => requestScan(tx, user));
+      const claims = await Promise.all([1, 2, 3].map(() => withUser(user, (tx) => claimScan(tx, user))));
+      expect(claims.filter(Boolean)).toHaveLength(1);
+    } finally {
+      await stop(user);
+    }
+  });
+
+  it("keeps the first request when pressed again, and allows a new one after a claim", async () => {
+    const user = await start();
+    try {
+      await withUser(user, (tx) => requestScan(tx, user));
+      const first = await stamp(user);
+      await withUser(user, (tx) => requestScan(tx, user));
+      expect(await stamp(user)).toEqual(first);
+      await withUser(user, (tx) => claimScan(tx, user));
+      await withUser(user, (tx) => requestScan(tx, user));
+      expect(await withUser(user, (tx) => claimScan(tx, user))).toBe(true);
+    } finally {
+      await stop(user);
     }
   });
 });

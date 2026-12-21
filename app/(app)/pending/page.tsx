@@ -2,7 +2,7 @@ import { and, asc, between, desc, eq, inArray } from "drizzle-orm";
 import { Suspense } from "react";
 import { LoadingBar } from "@/components/loading-bar";
 import { PageHeader } from "@/components/page-header";
-import { accounts, categories, ingestRuns, pendingImports, transactions } from "@/db/schema";
+import { accounts, categories, ingestRuns, pendingImports, settings, transactions } from "@/db/schema";
 import { getUserId } from "@/lib/auth/server";
 import { loadBalances } from "@/lib/balances";
 import { withUser } from "@/lib/db";
@@ -10,6 +10,7 @@ import { findLookAlike } from "@/lib/money";
 import { loadSetAsideItems } from "@/lib/set-aside";
 import { PasteForm } from "./paste-form";
 import { PendingList } from "./pending-list";
+import { ScanNow } from "./scan-now";
 
 const dayMs = 86_400_000;
 
@@ -26,7 +27,7 @@ export default function PendingPage() {
 
 async function Pending() {
   const userId = await getUserId();
-  const { accountList, rows, balances, choices, setAsideItems, near, lastRun } = await withUser(userId, async (tx) => {
+  const { accountList, rows, balances, choices, setAsideItems, near, lastRun, scanRequested } = await withUser(userId, async (tx) => {
     const rows = await tx
       .select({ id: pendingImports.id, accountId: pendingImports.accountId, date: pendingImports.date, amount: pendingImports.amount, direction: pendingImports.direction, reference: pendingImports.reference, summaryTitle: pendingImports.summaryTitle, summaryDetail: pendingImports.summaryDetail, text: pendingImports.originalText, account: accounts.name })
       .from(pendingImports).innerJoin(accounts, eq(pendingImports.accountId, accounts.id))
@@ -36,6 +37,7 @@ async function Pending() {
     const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
     return {
       rows,
+      scanRequested: (await tx.select({ at: settings.scanRequestedAt }).from(settings).where(eq(settings.userId, userId)))[0]?.at != null,
       lastRun: (await tx.select().from(ingestRuns).where(eq(ingestRuns.userId, userId)).orderBy(desc(ingestRuns.at)).limit(1))[0],
       accountList: await tx.select({ id: accounts.id, name: accounts.name }).from(accounts).where(eq(accounts.userId, userId)).orderBy(accounts.createdAt),
       balances: await loadBalances(tx, userId),
@@ -61,10 +63,14 @@ async function Pending() {
   return (
     <div className="grid gap-8">
       <div className="grid gap-1 text-sm text-muted-foreground">
-        <p>
-          Gmail: {!lastRun ? "No Gmail run yet." : age >= 2 ? `No run has reported for ${age} days.` : `Last run: ${when} · ${counts}`}
-          {lastRun?.error && <span className="text-destructive"> {lastRun.error}</span>}
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p>
+            Gmail: {!lastRun ? "No Gmail run yet." : age >= 2 ? `No run has reported for ${age} days.` : `Last run: ${when} · ${counts}`}
+            {lastRun?.error && <span className="text-destructive"> {lastRun.error}</span>}
+          </p>
+          <ScanNow requested={scanRequested} />
+        </div>
+        {scanRequested && <p className="text-xs">Scan requested. The script picks it up within 5 minutes; reload to see the result.</p>}
         {setupOpen && <p className="text-xs">Setup: your user id is {userId}</p>}
       </div>
       {accountList.length === 0 ? (

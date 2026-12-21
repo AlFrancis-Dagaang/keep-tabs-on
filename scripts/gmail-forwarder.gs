@@ -5,6 +5,7 @@
 const WAIT_MS = 13000; // the free model allows about 5 requests a minute; set to 0 for a paid model
 const DAYS = 3;
 const MAX_ERRORS_IN_A_ROW = 2;
+const POLL_MINUTES = 5; // how often Scan now is looked for; Apps Script allows 1, 5, 10, 15 or 30
 
 function call(path, method, payload) {
   const props = PropertiesService.getScriptProperties();
@@ -47,7 +48,19 @@ function plainBody(payload) {
     .trim();
 }
 
+// Runs one scan of the last DAYS days. Skips when another run holds the lock; returns whether it ran.
 function nightly() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(0)) return false;
+  try {
+    scan();
+  } finally {
+    lock.releaseLock();
+  }
+  return true;
+}
+
+function scan() {
   const run = { kind: "nightly", new: 0, already: 0, failed: 0, read: 0 };
   let error;
   try {
@@ -92,4 +105,23 @@ function installNightlyTrigger() {
     if (trigger.getHandlerFunction() === "nightly") ScriptApp.deleteTrigger(trigger);
   }
   ScriptApp.newTrigger("nightly").timeBased().everyDays(1).atHour(23).nearMinute(0).inTimezone("Asia/Manila").create();
+}
+
+// The 5-minute trigger: asks the app whether Scan now was pressed and scans if so. No press, no scan, no model call.
+function checkForScan() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(0)) return; // a scan is running; the press is still waiting, not lost
+  let requested = false;
+  try {
+    requested = JSON.parse(call("/api/ingest/scan-request", "post").getContentText()).requested === true;
+  } catch (e) {}
+  lock.releaseLock();
+  if (requested) nightly();
+}
+
+function installScanPoller() {
+  for (const trigger of ScriptApp.getProjectTriggers()) {
+    if (trigger.getHandlerFunction() === "checkForScan") ScriptApp.deleteTrigger(trigger);
+  }
+  ScriptApp.newTrigger("checkForScan").timeBased().everyMinutes(POLL_MINUTES).create();
 }

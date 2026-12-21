@@ -10,6 +10,7 @@ A script in your own Google account finds the bank mail and posts each email's t
 5. Project Settings, Script Properties, add `APP_URL` (the app's address, no trailing slash) and `INGEST_SECRET` (the same value as Vercel).
 6. In the editor pick `nightly` and press Run. Google asks to authorize: choose your account, then on "Google hasn't verified this app" click Advanced, then "Go to Keep tabs on Gmail (unsafe)" (it is your own script), and Allow.
 7. Pick `installNightlyTrigger` and press Run once. The Triggers page now shows a daily run around 11 pm Manila time (Google gives no exact minute).
+8. Pick `installScanPoller` and press Run once. It adds a 5-minute check for the Scan now button on /pending; with no press it does nothing. Google may ask you to allow again.
 
 ## Day to day
 - To run now, press Run on `nightly` in the editor. It reads the last 3 days; emails already saved are skipped, so running twice is safe.

@@ -13,6 +13,7 @@ export const settings = pgTable(
     userId: uuid("user_id").primaryKey(),
     currency: text().notNull().default("PHP"), // an ISO code from lib/money.ts's currencies
     setupDone: boolean("setup_done").notNull().default(false),
+    scanRequestedAt: timestamp("scan_requested_at", { withTimezone: true }), // set by Scan now, cleared when the Gmail script claims it
   },
   (t) => [
     check("settings_currency", sql`${t.currency} in ('PHP', 'USD')`),

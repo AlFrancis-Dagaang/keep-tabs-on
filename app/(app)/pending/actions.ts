@@ -7,7 +7,7 @@ import { aiUsage, pendingImports } from "@/db/schema";
 import { getUserId } from "@/lib/auth/server";
 import { withUser } from "@/lib/db";
 import { extractMessage, MODEL } from "@/lib/extract";
-import { claimPending, referenceSaved } from "@/lib/pending";
+import { claimPending, referenceSaved, requestScan as saveScanRequest } from "@/lib/pending";
 import { ownAccountId } from "@/lib/set-aside";
 
 export type FormState = {
@@ -71,6 +71,14 @@ export async function skipPending(id: string): Promise<{ ok: true } | { error: s
   if (!parsed.success) return { error: "That message no longer exists." };
   const skipped = await withUser(userId, (tx) => claimPending(tx, userId, parsed.data, "skipped"));
   if (!skipped) return { error: "That message was already confirmed or skipped." };
+  refresh();
+  return { ok: true };
+}
+
+/** Leaves a request for the Gmail script, which checks every 5 minutes. It reads and changes nothing else. */
+export async function requestScan(): Promise<{ ok: true }> {
+  const userId = await getUserId();
+  await withUser(userId, (tx) => saveScanRequest(tx, userId));
   refresh();
   return { ok: true };
 }

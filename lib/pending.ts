@@ -1,5 +1,5 @@
-import { and, eq } from "drizzle-orm";
-import { pendingImports } from "@/db/schema";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import { pendingImports, settings } from "@/db/schema";
 import type { Tx } from "@/lib/db";
 
 /** Moves a pending row to confirmed or skipped. One atomic update, so a double click or a second tab gets false, not a second entry. */
@@ -26,4 +26,17 @@ export function pendingNote(row: { summaryTitle: string | null; summaryDetail: s
 export function summaryLine(text: string): string {
   const flat = text.replace(/\s+/g, " ").trim();
   return flat.length > 120 ? `${flat.slice(0, 120).trim()}…` : flat;
+}
+
+/** Leaves a Scan now request for the Gmail script. Pressing again while one waits keeps the first. */
+export async function requestScan(tx: Tx, userId: string): Promise<void> {
+  await tx.update(settings).set({ scanRequestedAt: new Date() }).where(and(eq(settings.userId, userId), isNull(settings.scanRequestedAt)));
+}
+
+/** The script's claim: clears the request and says whether there was one. One atomic update, so two checks at once start one scan. */
+export async function claimScan(tx: Tx, userId: string): Promise<boolean> {
+  const claimed = await tx.update(settings).set({ scanRequestedAt: null })
+    .where(and(eq(settings.userId, userId), isNotNull(settings.scanRequestedAt)))
+    .returning({ userId: settings.userId });
+  return claimed.length > 0;
 }
