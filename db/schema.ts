@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { type AnyPgColumn, bigint, boolean, check, date, index, pgPolicy, pgTable, smallint, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { type AnyPgColumn, bigint, boolean, check, date, index, integer, pgPolicy, pgTable, smallint, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 
 // The user withUser() put in the transaction's claims. Every table's policy compares user_id to this.
 export const currentUserId = sql`(current_setting('request.jwt.claims', true)::json->>'sub')::uuid`;
@@ -247,3 +247,51 @@ export const transactionItems = pgTable(
     ownRows(t.userId),
   ],
 ).enableRLS();
+
+// A message waiting to become an entry. It is a note only: no balance, budget or report reads this table.
+export const pendingImports = pgTable(
+  "pending_imports",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull(),
+    source: text({ enum: ["paste", "gmail"] }).notNull(),
+    externalId: text("external_id"), // the Gmail id; null for a paste. Postgres allows many nulls, never the same id twice
+    accountId: uuid("account_id").notNull().references(() => accounts.id, { onDelete: "cascade" }),
+    amount: bigint({ mode: "number" }).notNull(), // centavos
+    direction: text({ enum: ["in", "out"] }).notNull(),
+    date: date({ mode: "string" }).notNull(),
+    reference: text(),
+    originalText: text("original_text").notNull(),
+    status: text({ enum: ["pending", "confirmed", "skipped"] }).notNull().default("pending"),
+    entryId: uuid("entry_id").references(() => transactions.id, { onDelete: "set null" }), // the entry made on Confirm
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique().on(t.userId, t.externalId),
+    index("pending_imports_user_status").on(t.userId, t.status, t.createdAt),
+    check("pending_imports_amount", sql`${t.amount} > 0`),
+    check("pending_imports_source", sql`${t.source} in ('paste', 'gmail')`),
+    check("pending_imports_direction", sql`${t.direction} in ('in', 'out')`),
+    check("pending_imports_status", sql`${t.status} in ('pending', 'confirmed', 'skipped')`),
+    check("pending_imports_text", sql`length(${t.originalText}) <= 4000`),
+    ownRows(t.userId),
+  ],
+).enableRLS();
+
+// One row per model call, so cost can be read back later. The gateway id finds the exact price.
+export const aiUsage = pgTable(
+  "ai_usage",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    model: text().notNull(),
+    inputTokens: integer("input_tokens"),
+    outputTokens: integer("output_tokens"),
+    feature: text().notNull(), // "import-extract"
+    generationId: text("generation_id"),
+  },
+  (t) => [ownRows(t.userId)],
+).enableRLS();
+
+export type PendingImport = typeof pendingImports.$inferSelect;

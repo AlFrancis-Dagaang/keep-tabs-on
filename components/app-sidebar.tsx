@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { Suspense, useState } from "react";
 import { cn } from "cn";
 import type { LucideIcon } from "lucide-react";
-import { ArrowLeftRight, CalendarClock, CalendarRange, ChartNoAxesColumn, ChevronDown, HandCoins, Landmark, LayoutDashboard, Newspaper, PiggyBank, Settings, Target, Vault } from "lucide-react";
+import { ArrowLeftRight, CalendarClock, CalendarRange, ChartNoAxesColumn, ChevronDown, HandCoins, Inbox, Landmark, LayoutDashboard, Newspaper, PiggyBank, Settings, Target, Vault } from "lucide-react";
 import { SignOutButton } from "@/components/sign-out-button";
 import { ThemeToggle } from "@/components/theme-toggle";
 
@@ -13,6 +13,7 @@ export const pages: { href: string; label: string; short?: string; group?: "plan
   { href: "/", label: "Overview", icon: LayoutDashboard },
   { href: "/accounts", label: "Accounts", icon: Landmark },
   { href: "/activity", label: "Activity", icon: ArrowLeftRight },
+  { href: "/pending", label: "Pending", icon: Inbox },
   { href: "/bills", label: "Recurring bills", short: "Bills", icon: CalendarClock },
   { href: "/installments", group: "plan", label: "Installments", icon: CalendarRange },
   { href: "/goals", group: "plan", label: "Goals", icon: Target },

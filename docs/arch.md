@@ -26,6 +26,8 @@ All in Neon Postgres. Every table has user_id with RLS policies (Drizzle crudPol
 - users / sessions: managed by Neon Auth.
 - settings: currency (PHP | USD), setup_done. One row per user, created by first-run setup.
 - accounts: name, starting_balance, include_in_net_worth (bool, default true), sender (optional email the bank mails come from). Net worth = sum of included accounts' balances.
+- pending_imports: a message waiting to become an entry: source (paste | gmail), external_id (the Gmail id; null for a paste; unique per user), account_id, amount, direction (in | out), date, reference, original_text (max 4000), status (pending | confirmed | skipped), entry_id (set when confirmed). A note only: no balance, budget or report reads it.
+- ai_usage: one row per model call (model, input and output tokens, feature, the gateway generation id). No cost column: the cost is read back from the generation id or the price list.
 - categories: name, kind (spending | income).
 - transactions: type (income | expense | transfer), amount, date, account_id, to_account_id (transfers),
   category_id, payee, note, optional bill_id | debt_id | goal_id | installment_id, rolled_cycle_start (on the bill payment that closed a cycle: the cycle_start it replaced, so removing it reopens the cycle). A transfer goes to to_account_id or, for someone outside the accounts, to_name (never both); the latter only lowers the paying account.
@@ -47,6 +49,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs lint, test and build on pull re
 ## Versions
 - Node 22.23.3, pnpm 12.18.0
 - next 16.4.5, react / react-dom 19.3.1, typescript 5.9.3
+- ai 7.1.14 (AI SDK; `mistral/mistral-5-nano` through AI Gateway in `lib/extract.ts`, on the free credit; Claude Haiku 5.5 is the alternative)
 - @neon/auth 0.8.2, drizzle-orm 0.45.4, @neondatabase/serverless 1.2.0
 - drizzle-kit 0.31.11, zod 4.6.7, next-themes 0.4.6
 - tailwindcss / @tailwindcss/turbopack 4.3.5
@@ -59,3 +62,6 @@ GitHub Actions (`.github/workflows/ci.yml`) runs lint, test and build on pull re
 - RLS depends on every query going through the per-request transaction helper; a stray owner-role connection would bypass it.
 - Budget history depends on reading the latest limit row at or before each month; never read a category’s limit without the month.
 - Dates and "this month" must use the user's timezone (Asia/Manila) rather than the server's UTC.
+
+## AI
+An email or pasted message is read by `lib/extract.ts` (AI SDK `generateText` with a Zod output) through Vercel AI Gateway. Locally the key is `AI_GATEWAY_API_KEY` in `.env.local`; on Vercel nothing is set, the app signs in with OIDC (a key there would override it). The key has a monthly budget; a team or project budget for production is set in the Vercel dashboard. The model only returns amount, direction, date and reference; code checks them and parses the amount, and decides whether a row is made.

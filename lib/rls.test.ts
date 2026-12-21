@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { accounts, bills, budgetMonths, categories, debts, goals, installments, transactionItems, transactions } from "../db/schema";
+import { accounts, aiUsage, bills, budgetMonths, categories, debts, goals, installments, pendingImports, transactionItems, transactions } from "../db/schema";
 import { withUser } from "./db";
 
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
@@ -149,6 +149,32 @@ describe.skipIf(!process.env.DATABASE_URL)("RLS", () => {
       expect(await withUser(a, (tx) => tx.select().from(budgetMonths))).toHaveLength(1);
     } finally {
       await withUser(a, (tx) => tx.delete(categories).where(eq(categories.id, category.id))); // cascades to its limits
+    }
+  });
+
+  it("hides one user's pending imports and AI usage from another", async () => {
+    const [a, b] = [randomUUID(), randomUUID()];
+    const [account] = await withUser(a, (tx) => tx.insert(accounts).values({ userId: a, name: "RLS test" }).returning());
+    try {
+      const [pending] = await withUser(a, (tx) =>
+        tx.insert(pendingImports).values({ userId: a, source: "paste", accountId: account.id, amount: 100, direction: "out", date: "2026-12-17", originalText: "text" }).returning(),
+      );
+      const [usage] = await withUser(a, (tx) => tx.insert(aiUsage).values({ userId: a, model: "test", feature: "import-extract" }).returning());
+
+      for (const [table, id] of [[pendingImports, pending.id], [aiUsage, usage.id]] as const) {
+        expect(await withUser(b, (tx) => tx.select().from(table))).toEqual([]);
+        expect(await withUser(b, (tx) => tx.update(table).set({ userId: b }).where(eq(table.id, id)).returning())).toEqual([]);
+        expect(await withUser(b, (tx) => tx.delete(table).where(eq(table.id, id)).returning())).toEqual([]);
+      }
+      await expect(withUser(b, (tx) => tx.insert(aiUsage).values({ userId: a, model: "test", feature: "planted" }))).rejects.toThrow();
+      await expect(
+        withUser(b, (tx) => tx.insert(pendingImports).values({ userId: a, source: "paste", accountId: account.id, amount: 1, direction: "in", date: "2026-12-17", originalText: "planted" })),
+      ).rejects.toThrow();
+      expect(await withUser(a, (tx) => tx.select().from(pendingImports))).toHaveLength(1);
+      expect(await withUser(a, (tx) => tx.select().from(aiUsage))).toHaveLength(1);
+    } finally {
+      await withUser(a, (tx) => tx.delete(aiUsage).where(eq(aiUsage.userId, a)));
+      await withUser(a, (tx) => tx.delete(accounts).where(eq(accounts.id, account.id))); // cascades to its pending rows
     }
   });
 });
