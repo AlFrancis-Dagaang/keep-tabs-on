@@ -391,7 +391,7 @@ Status: todo
 Status: todo
 - [ ] Additive migration adds `pending_imports` (source, external id unique per user, account, amount, direction, date, reference, original text, status) and `ai_usage` (time, model, tokens, feature)
 - [ ] A Pending page (sidebar and phone More) has "Paste a message": pick an account, paste text, and a pending row shows amount, direction, date and reference beside the original text
-- [ ] The extractor (AI SDK + Zod, Haiku 5.5 through AI Gateway, model string checked in the current docs) reads 10 or more real redacted bank and GCash messages with amount and direction right every time; the fixtures are in the tests
+- [ ] The extractor (AI SDK + Zod, Haiku 5.5 through AI Gateway, model string checked in the current docs) reads 10 or more real redacted bank emails with amount and direction right every time; the fixtures are in the tests
 - [ ] Each model call writes an `ai_usage` row; a monthly budget is set in AI Gateway and shows in its dashboard
 - [ ] A pending row changes no balance, budget or report
 - [ ] `pnpm lint`, `pnpm test` (DB tests 3 times) and `pnpm build` pass; additive migration on dev; keys only in Vercel env and `.env.local` for dev
@@ -402,16 +402,16 @@ Status: todo
 - [ ] Skip marks a row skipped; neither Confirm nor Skip can run twice on a row
 - [ ] The same external id or reference pasted twice is not added again and says "already saved"
 - [ ] A row with the same account, amount and direction within a day of an existing entry is flagged "Looks like …" with "Same, skip" and "Import anyway"
-- [ ] Entries made from a pending row carry their source (email or GCash text) and Activity shows it; manual entries show none
+- [ ] Entries made from a pending row carry their source (email) and Activity shows it; manual entries show none
 - [ ] `pnpm lint`, `pnpm test` (DB tests 3 times) and `pnpm build` pass; additive migration on dev; the nine UX-laws questions answered in the plan and again before `/validate`
 
 ## T-49: Account sender
-Status: todo
-- [ ] The account form has an optional "Sender" field (an email address), saved on the account
-- [ ] No Google token, client id, client secret or encryption key exists in the app: no Gmail OAuth routes, Settings section or token table, and no `GOOGLE_GMAIL_*` or `GMAIL_TOKEN_KEY` names
-- [ ] The only migration is additive: `accounts.sender`; dev matches it
-- [ ] Unchanged: sign-in, RLS, every figure
-- [ ] `pnpm lint`, `pnpm test` and `pnpm build` pass
+Status: done
+- [x] The account form has an optional "Sender" field (an email address), saved on the account
+- [x] No Google token, client id, client secret or encryption key exists in the app: no Gmail OAuth routes, Settings section or token table, and no `GOOGLE_GMAIL_*` or `GMAIL_TOKEN_KEY` names
+- [x] The only migration is additive: `accounts.sender`; dev matches it
+- [x] Unchanged: sign-in, RLS, every figure
+- [x] `pnpm lint`, `pnpm test` and `pnpm build` pass
 
 ## T-50: Scan Gmail: now, nightly and backfill
 Status: todo
@@ -423,7 +423,7 @@ Status: todo
 - [ ] `pnpm lint`, `pnpm test` (DB tests 3 times) and `pnpm build` pass; run on real emails on dev
 
 ## T-51: GCash texts from the iPhone
-Status: todo
+Status: deferred (bank emails come first; picked up later if wanted)
 - [ ] A protected endpoint (secret in a header) takes a GCash text and creates a pending row, deduped by the GCash reference number
 - [ ] A call with a wrong or missing secret gets 401 and writes nothing
 - [ ] The iPhone Shortcut (message from GCash, send the text) is set up; a real GCash payment shows as pending with no tap from me, or the outcome records that it needs a tap each time
