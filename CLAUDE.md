@@ -43,11 +43,13 @@ Core loop: log income/expense/transfer → pay bills and debts → fund goals �
 
 ## Workflow
 <!-- owner: polly — tells the EPAV commands where things go. Change only on purpose. -->
-- Build loop: `/plan-task T-xx` → my approval → `/apply` → `/validate`. `/code-review` only when I ask.
+- Build loop: `/plan-task T-xx` → my approval → `/apply`, which also validates, commits and pushes (below). No separate `/validate`, `/commit` or `/create-pr`. `/code-review` only when I ask.
+- After approval, `/apply` runs on its own and does not stop between steps: build (use the `backend`, `frontend` or `ui` subagents for work in their layer, in parallel when independent), run the Checks, do the validate pass (tick criteria, set `Status: done`, record the outcome), then commit and push to `main` (standing approval from the owner, 2026-12-21).
+  Stop and report instead of committing if a check fails, a criterion is unmet, or the diff holds anything outside the task. A push applies a migration to production: say so in the report.
 - Tasks: `docs/tasks.md`. Each is `## T-xx: Title`, a `Status: todo|done` line, and acceptance criteria.
 - Plans: `knowledge/tasks/T-xx.md`, one per task, with checkboxes. Start it with the task's acceptance criteria.
 - Checks: the commands in the Commands section. Never invent others.
-- Done: every acceptance criterion met and every check passes. Then /validate sets `Status: done`
+- Done: every acceptance criterion met and every check passes. Then the validate pass inside `/apply` sets `Status: done`
   in `docs/tasks.md` and records the outcome at the end of the plan file.
 - Code lookup: use the session-start codebase map and claude-mem's parser (`smart_search`, `smart_outline`); both are always current.
   `graphify-out/` is refreshed with `/graphify . --update` only on request (a milestone, a retro, or before a cross-cutting task);
