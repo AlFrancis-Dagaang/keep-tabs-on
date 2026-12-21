@@ -17,4 +17,4 @@ A script in your own Google account finds the bank mail and posts each email's t
 - An email from a sender no account lists is ignored. Set the Sender on the account first. If two accounts list the same sender, its emails are counted as failed.
 
 ## Scope
-This version uses the built-in `GmailApp`, which needs the full-mailbox scope; the script only reads. Part B of T-50 tries the read-only Gmail advanced service and says here which one stays.
+This version reads mail through the Gmail advanced service with only the `gmail.readonly` scope (tested 2026-12-21), so the project cannot send or delete mail. The manifest also lists `script.scriptapp`, which lets `installNightlyTrigger` manage its own schedule.

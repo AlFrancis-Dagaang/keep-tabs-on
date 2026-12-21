@@ -1,5 +1,6 @@
 // Runs in the owner's Google account (script.google.com). Finds bank mail and posts each email's text to the app; the app reads it.
 // Script Properties: APP_URL (https://your-app.vercel.app, no trailing slash) and INGEST_SECRET.
+// Mail is read through the Gmail advanced service (appsscript.json), which has only the gmail.readonly scope: this project cannot send or delete mail.
 
 const WAIT_MS = 13000; // the free model allows about 5 requests a minute; set to 0 for a paid model
 const DAYS = 3;
@@ -16,6 +17,36 @@ function call(path, method, payload) {
   });
 }
 
+function header(message, name) {
+  const found = message.payload.headers.find((h) => h.name.toLowerCase() === name);
+  return found ? found.value : "";
+}
+
+// The first part of this type, however deep the multipart tree goes.
+function bodyText(part, mimeType) {
+  if (part.mimeType === mimeType && part.body && part.body.data) {
+    return Utilities.newBlob(part.body.data).getDataAsString(); // Apps Script hands the body back already decoded, as bytes
+  }
+  for (const child of part.parts || []) {
+    const text = bodyText(child, mimeType);
+    if (text) return text;
+  }
+  return "";
+}
+
+// Bank mail is often HTML only: strip its tags when there is no plain part.
+function plainBody(payload) {
+  const plain = bodyText(payload, "text/plain");
+  if (plain.trim()) return plain;
+  return bodyText(payload, "text/html")
+    .replace(/<(style|script)[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function nightly() {
   const run = { kind: "nightly", new: 0, already: 0, failed: 0, read: 0 };
   let error;
@@ -23,14 +54,17 @@ function nightly() {
     const senders = JSON.parse(call("/api/ingest/senders", "get").getContentText()).senders;
     if (!senders || !senders.length) throw new Error("No senders listed on any account.");
     let errorsInARow = 0;
-    // A thread's messages all come back, so older ones in a new thread are posted too; the app skips ones already saved.
-    for (const thread of GmailApp.search("from:(" + senders.join(" OR ") + ") newer_than:" + DAYS + "d")) {
-      for (const message of thread.getMessages()) {
+    const query = "from:(" + senders.join(" OR ") + ") newer_than:" + DAYS + "d";
+    let pageToken;
+    do {
+      const page = Gmail.Users.Messages.list("me", { q: query, pageToken });
+      for (const { id } of page.messages || []) {
+        const message = Gmail.Users.Messages.get("me", id, { format: "full" });
         const response = call("/api/ingest", "post", {
-          id: message.getId(),
-          from: message.getFrom(),
-          receivedAt: message.getDate().toISOString(),
-          text: message.getPlainBody(),
+          id,
+          from: header(message, "from"),
+          receivedAt: new Date(Number(message.internalDate)).toISOString(),
+          text: plainBody(message.payload),
         });
         run.read++;
         let status = "error";
@@ -44,7 +78,8 @@ function nightly() {
         if (errorsInARow >= MAX_ERRORS_IN_A_ROW) throw new Error("Two errors in a row; stopped.");
         if (!["already-saved", "no-account", "shared-sender"].includes(status)) Utilities.sleep(WAIT_MS); // those never reach the model
       }
-    }
+      pageToken = page.nextPageToken;
+    } while (pageToken);
   } catch (e) {
     error = String(e.message || e).slice(0, 500);
   }
