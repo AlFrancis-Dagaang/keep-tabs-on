@@ -1,14 +1,17 @@
-import { desc, eq, and } from "drizzle-orm";
+import { and, asc, between, desc, eq, inArray } from "drizzle-orm";
 import { Suspense } from "react";
 import { LoadingBar } from "@/components/loading-bar";
 import { PageHeader } from "@/components/page-header";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { accounts, pendingImports } from "@/db/schema";
+import { accounts, categories, pendingImports, transactions } from "@/db/schema";
 import { getUserId } from "@/lib/auth/server";
+import { loadBalances } from "@/lib/balances";
 import { withUser } from "@/lib/db";
-import { formatDate } from "@/lib/money";
-import { getMoney } from "@/lib/settings";
+import { findLookAlike } from "@/lib/money";
+import { loadSetAsideItems } from "@/lib/set-aside";
 import { PasteForm } from "./paste-form";
+import { PendingList } from "./pending-list";
+
+const dayMs = 86_400_000;
 
 export default function PendingPage() {
   return (
@@ -22,16 +25,30 @@ export default function PendingPage() {
 }
 
 async function Pending() {
-  const money = await getMoney();
   const userId = await getUserId();
-  const { accountList, rows } = await withUser(userId, async (tx) => ({
-    accountList: await tx.select({ id: accounts.id, name: accounts.name }).from(accounts).where(eq(accounts.userId, userId)).orderBy(accounts.createdAt),
-    rows: await tx
-      .select({ id: pendingImports.id, date: pendingImports.date, amount: pendingImports.amount, direction: pendingImports.direction, reference: pendingImports.reference, text: pendingImports.originalText, account: accounts.name })
+  const { accountList, rows, balances, choices, setAsideItems, near } = await withUser(userId, async (tx) => {
+    const rows = await tx
+      .select({ id: pendingImports.id, accountId: pendingImports.accountId, date: pendingImports.date, amount: pendingImports.amount, direction: pendingImports.direction, reference: pendingImports.reference, text: pendingImports.originalText, account: accounts.name })
       .from(pendingImports).innerJoin(accounts, eq(pendingImports.accountId, accounts.id))
       .where(and(eq(pendingImports.userId, userId), eq(pendingImports.status, "pending")))
-      .orderBy(desc(pendingImports.createdAt)),
-  }));
+      .orderBy(desc(pendingImports.createdAt));
+    const dates = rows.map((row) => Date.parse(`${row.date}T00:00:00Z`));
+    const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+    return {
+      rows,
+      accountList: await tx.select({ id: accounts.id, name: accounts.name }).from(accounts).where(eq(accounts.userId, userId)).orderBy(accounts.createdAt),
+      balances: await loadBalances(tx, userId),
+      choices: await tx.select({ id: categories.id, name: categories.name, kind: categories.kind, icon: categories.icon })
+        .from(categories).where(eq(categories.userId, userId)).orderBy(asc(categories.name)),
+      setAsideItems: await loadSetAsideItems(tx, userId),
+      // Entries a pending row could be a copy of: its amount, within a day of any row (findLookAlike narrows it per row).
+      near: rows.length === 0 ? [] : await tx
+        .select({ type: transactions.type, amount: transactions.amount, date: transactions.date, accountId: transactions.accountId, toAccountId: transactions.toAccountId, payee: transactions.payee })
+        .from(transactions)
+        .where(and(eq(transactions.userId, userId), inArray(transactions.amount, rows.map((row) => row.amount)), between(transactions.date, day(Math.min(...dates) - dayMs), day(Math.max(...dates) + dayMs)))),
+    };
+  });
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
 
   return (
     <div className="grid gap-8">
@@ -40,34 +57,10 @@ async function Pending() {
       ) : (
         <PasteForm accounts={accountList} />
       )}
-      {rows.length === 0 ? (
-        <p className="rounded-xl border bg-surface p-6 text-muted-foreground">Nothing pending. Paste a bank message above to add one.</p>
-      ) : (
-        <div className="rounded-xl border bg-surface max-md:border-0 max-md:bg-transparent">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="pl-4">Date</TableHead>
-                <TableHead>Account</TableHead>
-                <TableHead className="text-right">Amount</TableHead>
-                <TableHead>Reference</TableHead>
-                <TableHead className="pr-4">Message</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell className="pl-4 align-top">{formatDate(row.date)}</TableCell>
-                  <TableCell data-label="Account" className="align-top">{row.account}</TableCell>
-                  <TableCell data-card="end" className="text-right font-medium whitespace-nowrap tabular-nums align-top">{row.direction === "in" ? "+" : "−"}{money(row.amount)}</TableCell>
-                  <TableCell data-label="Reference" className="align-top break-all">{row.reference ?? "None"}</TableCell>
-                  <TableCell data-label="Message" className="max-w-md pr-4 align-top text-sm whitespace-pre-wrap text-muted-foreground">{row.text}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      )}
+      <PendingList
+        rows={rows.map((row) => ({ ...row, lookAlike: findLookAlike(row, near) }))}
+        options={{ accounts: balances.accounts, categories: choices, today, setAsideItems }}
+      />
     </div>
   );
 }

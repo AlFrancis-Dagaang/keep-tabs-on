@@ -34,14 +34,25 @@ type EditableEntry = Pick<Transaction, "id" | "type" | "amount" | "date" | "acco
 // Below 768px the dialog is a full-screen sheet with big touch targets (PhoneFields); from 768px up it is the dialog with selects (Fields).
 const phoneSheet = "inset-0 top-0 left-0 flex h-dvh max-h-none w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 p-0 sm:max-w-none";
 
-/** "Add entry" with no entry; "Edit" with one. `floating` swaps the button for the round + that hovers over every phone page. */
-export function EntryForm({ entry, floating, ...options }: Options & { entry?: EditableEntry; floating?: boolean }) {
-  const [open, setOpen] = useState(false);
+// A pending message being confirmed: it seeds a new entry's first values and rides along as the hidden pendingId. Amount is centavos.
+export type Prefill = { pendingId: string; accountId: string; type: Transaction["type"]; amount: number; date: string };
+
+const prefillValues = (prefill: Prefill): NonNullable<FormState["values"]> => ({
+  type: prefill.type, accountId: prefill.accountId, toAccountId: "", toName: "", categoryId: "",
+  amount: toInput(prefill.amount), date: prefill.date, payee: "", note: "", setAside: "", paidTo: "", received: "",
+});
+
+/** "Add entry" with no entry; "Edit" with one. `floating` swaps the button for the round + that hovers over every phone page. With `prefill` it has no button: it opens on mount as "Confirm entry" and tells `onClose` when it closes. */
+export function EntryForm({ entry, floating, prefill, onClose, ...options }: Options & { entry?: EditableEntry; floating?: boolean; prefill?: Prefill; onClose?: () => void }) {
+  const [open, setOpen] = useState(!!prefill);
   const [done, setDone] = useState<(Saved & { notice?: string }) | undefined>(); // a new entry's finished screen replaces the form until the owner acts
   const [round, setRound] = useState(0); // "Add another" remounts the form clean
   const close = (next: boolean) => {
     setOpen(next);
-    if (!next) setDone(undefined);
+    if (!next) {
+      setDone(undefined);
+      onClose?.();
+    }
   };
   useBackToClose(open, close);
   const phone = usePhone();
@@ -52,11 +63,11 @@ export function EntryForm({ entry, floating, ...options }: Options & { entry?: E
     else router.push(href);
     close(false);
   };
-  const title = entry ? "Edit entry" : "Add entry";
-  const description = entry ? "Change this entry. The account balances follow." : "Money in, money out, or a move between your accounts.";
+  const title = entry ? "Edit entry" : prefill ? "Confirm entry" : "Add entry";
+  const description = entry ? "Change this entry. The account balances follow." : prefill ? "From a pending message. Pick a category, then save." : "Money in, money out, or a move between your accounts.";
   return (
     <Dialog open={open} onOpenChange={close}>
-      <DialogTrigger asChild>
+      {!prefill && <DialogTrigger asChild>
         {floating ? (
           <Button size="icon" aria-label="Add entry" className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-20 size-14 rounded-full shadow-lg md:hidden">
             <Plus className="size-7" />
@@ -67,7 +78,7 @@ export function EntryForm({ entry, floating, ...options }: Options & { entry?: E
             {entry ? "Edit" : "Add entry"}
           </Button>
         )}
-      </DialogTrigger>
+      </DialogTrigger>}
       {done ? (
         <DialogContent showCloseButton={false} className={phone ? phoneSheet : undefined} onOpenAutoFocus={(event) => event.preventDefault()}>
           <DialogTitle className="sr-only">Entry added</DialogTitle>
@@ -81,7 +92,7 @@ export function EntryForm({ entry, floating, ...options }: Options & { entry?: E
             notice={done.notice}
             onDone={() => close(false)}
             onView={() => view(`/activity?from=${done.date}&to=${done.date}`)}
-            onAnother={() => {
+            onAnother={prefill ? undefined : () => { // a confirmed message can't be confirmed again
               setDone(undefined);
               setRound(round + 1);
             }}
@@ -98,7 +109,7 @@ export function EntryForm({ entry, floating, ...options }: Options & { entry?: E
             <DialogTitle className="font-serif text-lg font-medium">{title}</DialogTitle>
           </DialogHeader>
           <DialogDescription className="sr-only">{description}</DialogDescription>
-          <PhoneFields key={round} {...options} entry={entry} onSaved={(saved, notice) => (saved ? setDone({ ...saved, notice }) : close(false))} />
+          <PhoneFields key={round} {...options} entry={entry} prefill={prefill} onSaved={(saved, notice) => (saved ? setDone({ ...saved, notice }) : close(false))} />
         </DialogContent>
       ) : (
         <DialogContent>
@@ -106,7 +117,7 @@ export function EntryForm({ entry, floating, ...options }: Options & { entry?: E
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription>{description}</DialogDescription>
           </DialogHeader>
-          <Fields key={round} {...options} entry={entry} onSaved={(saved, notice) => (saved ? setDone({ ...saved, notice }) : close(false))} />
+          <Fields key={round} {...options} entry={entry} prefill={prefill} onSaved={(saved, notice) => (saved ? setDone({ ...saved, notice }) : close(false))} />
         </DialogContent>
       )}
     </Dialog>
@@ -114,15 +125,15 @@ export function EntryForm({ entry, floating, ...options }: Options & { entry?: E
 }
 
 // Lives inside DialogContent, which unmounts on close, so each open starts with a clean form.
-function Fields({ accounts, categories, today, setAsideItems, entry, onSaved }: Options & { entry?: EditableEntry; onSaved: (saved?: Saved, notice?: string) => void }) {
+function Fields({ accounts, categories, today, setAsideItems, entry, prefill, onSaved }: Options & { entry?: EditableEntry; prefill?: Prefill; onSaved: (saved?: Saved, notice?: string) => void }) {
   const { symbol } = useMoney();
   const [saved, action, pending] = useActionState(saveEntry, {});
   // Until a save fails, the form shows the entry being edited; after one, what was typed.
   const state: FormState = { ...saved, values: saved.values ?? (entry && {
     type: entry.type, accountId: entry.accountId, toAccountId: entry.toAccountId ?? "", toName: entry.toName ?? "", categoryId: entry.categoryId ?? "",
     amount: toInput(entry.amount), date: entry.date, payee: entry.payee ?? "", note: entry.note ?? "", setAside: linkOf(entry), paidTo: "", received: entry.received ? "1" : "",
-  }) };
-  const [type, setType] = useState<Transaction["type"]>(entry?.type ?? "expense");
+  }) ?? (prefill && prefillValues(prefill)) };
+  const [type, setType] = useState<Transaction["type"]>(entry?.type ?? prefill?.type ?? "expense");
   const [items, setItems] = useState<Item[] | null>(entry?.items?.length ? entry.items.map((item) => ({ name: item.name, amount: toInput(item.amount) })) : null); // null: not split
   const [received, setReceived] = useState(entry?.received ?? false);
   const [toOther, setToOther] = useState(!!entry?.toName); // a transfer to someone outside your accounts
@@ -154,6 +165,7 @@ function Fields({ accounts, categories, today, setAsideItems, entry, onSaved }: 
     // Remounts after a failed save, so the selects show the refilled values once React resets the form.
     <form key={JSON.stringify(saved.values ?? {})} action={action} className="grid grid-cols-1 gap-4">
       {entry && <input type="hidden" name="id" value={entry.id} />}
+      {prefill && <input type="hidden" name="pendingId" value={prefill.pendingId} />}
       <Field label="Type" name="type" state={state}>
         <Select name="type" value={type} onValueChange={(value) => setType(value as Transaction["type"])}>
           <SelectTrigger id="type" className="w-full">
@@ -296,15 +308,15 @@ function lastAccount(accounts: Options["accounts"]) {
 
 // The phone form: same fields and the same saveEntry as Fields, but the choices are big buttons that open bottom sheets.
 // Lives inside DialogContent, which unmounts on close, so each open starts with a clean form.
-function PhoneFields({ accounts, categories, today, setAsideItems, entry, onSaved }: Options & { entry?: EditableEntry; onSaved: (saved?: Saved, notice?: string) => void }) {
+function PhoneFields({ accounts, categories, today, setAsideItems, entry, prefill, onSaved }: Options & { entry?: EditableEntry; prefill?: Prefill; onSaved: (saved?: Saved, notice?: string) => void }) {
   const { symbol, money } = useMoney();
   const [saved, action, pending] = useActionState(saveEntry, {});
   const state: FormState = { ...saved, values: saved.values ?? (entry && {
     type: entry.type, accountId: entry.accountId, toAccountId: entry.toAccountId ?? "", toName: entry.toName ?? "", categoryId: entry.categoryId ?? "",
     amount: toInput(entry.amount), date: entry.date, payee: entry.payee ?? "", note: entry.note ?? "", setAside: linkOf(entry), paidTo: "", received: entry.received ? "1" : "",
-  }) };
-  const [type, setType] = useState<Transaction["type"]>(entry?.type ?? "expense");
-  const [accountId, setAccountId] = useState(() => entry?.accountId ?? lastAccount(accounts));
+  }) ?? (prefill && prefillValues(prefill)) };
+  const [type, setType] = useState<Transaction["type"]>(entry?.type ?? prefill?.type ?? "expense");
+  const [accountId, setAccountId] = useState(() => entry?.accountId ?? prefill?.accountId ?? lastAccount(accounts));
   const [to, setTo] = useState(entry?.toName ? OTHER : entry?.toAccountId ?? ""); // an account id, OTHER for a name, or none yet
   const [categoryId, setCategoryId] = useState(entry?.categoryId ?? "");
   const [items, setItems] = useState<Item[] | null>(entry?.items?.length ? entry.items.map((item) => ({ name: item.name, amount: toInput(item.amount) })) : null); // null: not split
@@ -340,6 +352,7 @@ function PhoneFields({ accounts, categories, today, setAsideItems, entry, onSave
   return (
     <form key={JSON.stringify(saved.values ?? {})} action={action} className="flex min-h-0 flex-1 flex-col">
       {entry && <input type="hidden" name="id" value={entry.id} />}
+      {prefill && <input type="hidden" name="pendingId" value={prefill.pendingId} />}
       <input type="hidden" name="type" value={type} />
       <input type="hidden" name="accountId" value={accountId} />
       <input type="hidden" name="toAccountId" value={to === OTHER ? "" : to} />

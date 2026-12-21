@@ -7,6 +7,7 @@ import { aiUsage, pendingImports } from "@/db/schema";
 import { getUserId } from "@/lib/auth/server";
 import { withUser } from "@/lib/db";
 import { extractMessage, MODEL } from "@/lib/extract";
+import { claimPending, referenceSaved } from "@/lib/pending";
 import { ownAccountId } from "@/lib/set-aside";
 
 export type FormState = {
@@ -46,15 +47,30 @@ export async function pasteMessage(_: FormState, formData: FormData): Promise<Fo
     return { values, errors: { form: status === 402 ? "AI budget reached for this month." : "Couldn't read that message right now. Try again." } };
   }
 
+  let duplicate = false;
   await withUser(userId, async (tx) => {
     await tx.insert(aiUsage).values({ userId, model: MODEL, feature: "import-extract", inputTokens: result.usage.inputTokens, outputTokens: result.usage.outputTokens, generationId: result.usage.generationId });
-    if (result.ok) {
+    // shortcut: a check then an insert, so two pastes at the same instant could both pass; one user, so add a partial unique index if it ever matters.
+    if (result.ok && result.reference && (await referenceSaved(tx, userId, owned, result.reference))) duplicate = true;
+    else if (result.ok) {
       await tx.insert(pendingImports).values({ userId, source: "paste", accountId: owned, amount: result.amount, direction: result.direction, date: result.date, reference: result.reference, originalText: text });
     }
   });
+  if (duplicate) return { values, errors: { form: "Already saved." } };
   if (!result.ok) {
     return { values, errors: { form: result.reason === "not-a-payment" ? "That does not look like a payment message." : "Couldn't find an amount and direction in that message." } };
   }
   refresh();
   return { ok: true, notice: result.dateGuessed ? "No date found, used today." : undefined };
+}
+
+/** Drops a pending row. Refuses a row that was already confirmed or skipped (a second click or tab). */
+export async function skipPending(id: string): Promise<{ ok: true } | { error: string }> {
+  const userId = await getUserId();
+  const parsed = z.uuid().safeParse(id);
+  if (!parsed.success) return { error: "That message no longer exists." };
+  const skipped = await withUser(userId, (tx) => claimPending(tx, userId, parsed.data, "skipped"));
+  if (!skipped) return { error: "That message was already confirmed or skipped." };
+  refresh();
+  return { ok: true };
 }

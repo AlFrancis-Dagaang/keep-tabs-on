@@ -389,21 +389,21 @@ Status: todo
 
 ## T-47: Paste a message into a pending entry
 Status: todo
-- [ ] Additive migration adds `pending_imports` (source, external id unique per user, account, amount, direction, date, reference, original text, status) and `ai_usage` (time, model, tokens, feature)
-- [ ] A Pending page (sidebar and phone More) has "Paste a message": pick an account, paste text, and a pending row shows amount, direction, date and reference beside the original text
-- [ ] The extractor (AI SDK + Zod, Haiku 5.5 through AI Gateway, model string checked in the current docs) reads 10 or more real redacted bank emails with amount and direction right every time; the fixtures are in the tests
+- [x] Additive migration adds `pending_imports` (source, external id unique per user, account, amount, direction, date, reference, original text, status) and `ai_usage` (time, model, tokens, feature)
+- [x] A Pending page (sidebar and phone More) has "Paste a message": pick an account, paste text, and a pending row shows amount, direction, date and reference beside the original text
+- [x] The extractor (AI SDK + Zod, `mistral/mistral-5-nano` through AI Gateway on the free credit, model string checked in the live model list) reads the 15 real redacted emails in `knowledge/tasks/T-47-fixtures.md` (13 payment emails from MariBank, BPI, CIMB, GCash and Shopee, and 2 that are not payments) with amount, direction and reference right every time and no row for the 2 non-payments; the fixtures are in the tests
 - [ ] Each model call writes an `ai_usage` row; a monthly budget is set in AI Gateway and shows in its dashboard
-- [ ] A pending row changes no balance, budget or report
-- [ ] `pnpm lint`, `pnpm test` (DB tests 3 times) and `pnpm build` pass; additive migration on dev; keys only in Vercel env and `.env.local` for dev
+- [x] A pending row changes no balance, budget or report
+- [x] `pnpm lint`, `pnpm test` (DB tests 3 times) and `pnpm build` pass; additive migration on dev; the dev key only in `.env.local`, nothing for AI in Vercel env
 
 ## T-48: Confirm, skip and look-alikes
-Status: todo
-- [ ] Confirm opens the entry form prefilled (account, type, amount, date); I pick category and What; it saves through the existing save, so the >= 0 check applies, and the row becomes confirmed
-- [ ] Skip marks a row skipped; neither Confirm nor Skip can run twice on a row
-- [ ] The same external id or reference pasted twice is not added again and says "already saved"
-- [ ] A row with the same account, amount and direction within a day of an existing entry is flagged "Looks like …" with "Same, skip" and "Import anyway"
-- [ ] Entries made from a pending row carry their source (email) and Activity shows it; manual entries show none
-- [ ] `pnpm lint`, `pnpm test` (DB tests 3 times) and `pnpm build` pass; additive migration on dev; the nine UX-laws questions answered in the plan and again before `/validate`
+Status: done
+- [x] Confirm opens the entry form prefilled (account, type, amount, date); I pick category and What; it saves through the existing save, so the >= 0 check applies, and the row becomes confirmed
+- [x] Skip marks a row skipped; neither Confirm nor Skip can run twice on a row
+- [x] The same external id or reference pasted twice is not added again and says "already saved"
+- [x] A row with the same account, amount and direction within a day of an existing entry is flagged "Looks like …" with "Same, skip" and "Import anyway"
+- [x] Entries made from a pending row carry their source (email) and Activity shows it; manual entries show none
+- [x] `pnpm lint`, `pnpm test` (DB tests 3 times) and `pnpm build` pass; no migration needed (`pnpm db:generate` finds no change); the nine UX-laws questions answered in the plan and again before `/validate`
 
 ## T-49: Account sender
 Status: done

@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { accounts, pendingImports, transactions } from "../db/schema";
 import { loadBalances } from "./balances";
 import { withUser } from "./db";
+import { claimPending, referenceSaved } from "./pending";
 import { monthTotals, netWorth, outsideNetWorth } from "./money";
 
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
@@ -64,5 +65,48 @@ describe.skipIf(!process.env.DATABASE_URL)("pending imports", () => {
     await withUser(user, (tx) => tx.insert(pendingImports).values(row(user, account.id, null)));
     await withUser(user, (tx) => tx.delete(accounts).where(eq(accounts.id, account.id)));
     expect(await withUser(user, (tx) => tx.select().from(pendingImports))).toEqual([]);
+  });
+
+  it("claims a row once, and only a pending one", async () => {
+    const [a, b] = [randomUUID(), randomUUID()];
+    const accountA = await setup(a);
+    await setup(b);
+    try {
+      const [one, two, other] = await withUser(a, (tx) => tx.insert(pendingImports).values([row(a, accountA.id, null), row(a, accountA.id, null), row(a, accountA.id, null)]).returning({ id: pendingImports.id }));
+      expect(await withUser(a, (tx) => claimPending(tx, a, one.id, "skipped"))).toBe(true);
+      expect(await withUser(a, (tx) => claimPending(tx, a, one.id, "skipped"))).toBe(false);
+      expect(await withUser(a, (tx) => claimPending(tx, a, one.id, "confirmed"))).toBe(false);
+      const [entry] = await withUser(a, (tx) => tx.select({ id: transactions.id }).from(transactions));
+      expect(await withUser(a, (tx) => claimPending(tx, a, two.id, "confirmed", entry.id))).toBe(true);
+      expect(await withUser(a, (tx) => claimPending(tx, a, two.id, "skipped"))).toBe(false);
+      const [saved] = await withUser(a, (tx) => tx.select().from(pendingImports).where(eq(pendingImports.id, two.id)));
+      expect(saved).toMatchObject({ status: "confirmed", entryId: entry.id });
+      // Another user cannot claim it, even naming their own id.
+      expect(await withUser(b, (tx) => claimPending(tx, b, other.id, "skipped"))).toBe(false);
+      expect(await withUser(b, (tx) => claimPending(tx, a, other.id, "skipped"))).toBe(false);
+      expect(await withUser(a, (tx) => claimPending(tx, a, other.id, "skipped"))).toBe(true);
+    } finally {
+      await cleanup(a);
+      await cleanup(b);
+    }
+  });
+
+  it("finds a reference in the same account in any status, not in another account or for another user", async () => {
+    const [a, b] = [randomUUID(), randomUUID()];
+    const accountA = await setup(a);
+    const accountA2 = await setup(a);
+    await setup(b);
+    try {
+      const [saved] = await withUser(a, (tx) => tx.insert(pendingImports).values({ ...row(a, accountA.id, null), reference: "REF1" }).returning({ id: pendingImports.id }));
+      expect(await withUser(a, (tx) => referenceSaved(tx, a, accountA.id, "REF1"))).toBe(true);
+      await withUser(a, (tx) => claimPending(tx, a, saved.id, "skipped"));
+      expect(await withUser(a, (tx) => referenceSaved(tx, a, accountA.id, "REF1"))).toBe(true);
+      expect(await withUser(a, (tx) => referenceSaved(tx, a, accountA2.id, "REF1"))).toBe(false);
+      expect(await withUser(a, (tx) => referenceSaved(tx, a, accountA.id, "REF2"))).toBe(false);
+      expect(await withUser(b, (tx) => referenceSaved(tx, b, accountA.id, "REF1"))).toBe(false);
+    } finally {
+      await cleanup(a);
+      await cleanup(b);
+    }
   });
 });

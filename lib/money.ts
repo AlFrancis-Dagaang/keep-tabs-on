@@ -350,3 +350,19 @@ export function parseItems(names: string[], amounts: string[]): { items: { name:
   }
   return { items, total: items.reduce((sum, item) => sum + item.amount, 0) };
 }
+
+const dayMs = 86_400_000;
+
+/** The first existing entry a pending row may be a second copy of: same amount, within a day, and it moved money the same way in the same account. */
+export function findLookAlike(
+  row: { accountId: string; amount: number; direction: "in" | "out"; date: string },
+  entries: Pick<Transaction, "type" | "amount" | "date" | "accountId" | "toAccountId" | "payee">[],
+): { label: string; date: string } | undefined {
+  const at = Date.parse(`${row.date}T00:00:00Z`);
+  const match = entries.find((entry) => {
+    if (entry.amount !== row.amount || Math.abs(Date.parse(`${entry.date}T00:00:00Z`) - at) > dayMs) return false;
+    if (row.direction === "out") return (entry.type === "expense" || entry.type === "transfer") && entry.accountId === row.accountId;
+    return (entry.type === "income" && entry.accountId === row.accountId) || (entry.type === "transfer" && entry.toAccountId === row.accountId);
+  });
+  return match && { label: match.payee ?? match.type, date: match.date };
+}

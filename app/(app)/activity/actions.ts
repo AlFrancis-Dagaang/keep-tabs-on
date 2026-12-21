@@ -3,11 +3,12 @@
 import { and, count, eq, gt, ne, sql, sum } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
-import { bills, categories, debts, goals, installments, transactionItems, transactions } from "@/db/schema";
+import { bills, categories, debts, goals, installments, pendingImports, transactionItems, transactions } from "@/db/schema";
 import { getUserId } from "@/lib/auth/server";
 import { loadBalances } from "@/lib/balances";
 import { withUser } from "@/lib/db";
 import { balancesAfterEdit, formatDate, installmentDueAfterRemove, isLinked, maxPaymentAmount, parseItems, parseMoney, previousDueDate } from "@/lib/money";
+import { claimPending } from "@/lib/pending";
 import { deletePhoto, savePhoto } from "@/lib/photo";
 import { getMoney } from "@/lib/settings";
 
@@ -70,6 +71,11 @@ export async function saveEntry(_: FormState, formData: FormData): Promise<FormS
   }
   if (split && parsed.data.type !== "expense") return { values, errors: { type: "Only an expense can be split into items." } };
 
+  // Set by Confirm on /pending: the entry made from that row.
+  const rawPending = String(formData.get("pendingId") ?? "");
+  const pendingId = rawPending ? z.uuid().safeParse(rawPending).data : undefined;
+  if (rawPending && (!pendingId || id)) return { values, errors: { type: id ? "A pending message can't be added to an edit." : "That message no longer exists." } };
+
   const { setAside, ...entry } = { setAside: "", ...parsed.data };
   if (split) entry.amount = split.total;
   let saved: Saved | undefined;
@@ -119,7 +125,10 @@ export async function saveEntry(_: FormState, formData: FormData): Promise<FormS
       if (entry.type !== "income" && balance(from.id)! < entry.amount) {
         return { amount: `Only ${money(balance(from.id)!)} in ${from.name}.` };
       }
+      // Last check before the insert: a refusal above must leave the row pending, since returning commits what was written.
+      if (pendingId && !(await claimPending(tx, userId, pendingId, "confirmed"))) return { type: "That message was already confirmed or skipped." };
       [{ id: entryId }] = await tx.insert(transactions).values({ userId, ...row }).returning({ id: transactions.id });
+      if (pendingId) await tx.update(pendingImports).set({ entryId }).where(eq(pendingImports.id, pendingId));
       const to = entry.type === "transfer" ? accounts.find((account) => account.id === entry.toAccountId) : undefined;
       const sign = { income: "+", expense: "−", transfer: "" }[entry.type];
       saved = {

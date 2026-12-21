@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type InsightEntry, accountHistory, balanceOf, balancesAfterEdit, billsDueSoon, billStatus, type BudgetExpense, budgetFor, budgetHistory, currencySymbol, debtLeft, type Entry, formatDate, formatMoney, formatTime, installmentDueAfterRemove, isLinked, likePattern, manilaMonth, maxPaymentAmount, monthChange, monthlyTrend, monthRange, monthTotals, netWorth, netWorthCheck, nextDueDate, outsideNetWorth, parseItems, parseMoney, parseRange, periodTotals, previousDueDate, previousMonth, progressBlocks, setAsideOf, spendName, spendingByCategory, spentAmount, startingForBalance, toInput } from "./money";
+import { type InsightEntry, accountHistory, balanceOf, balancesAfterEdit, billsDueSoon, billStatus, type BudgetExpense, budgetFor, budgetHistory, currencySymbol, debtLeft, type Entry, findLookAlike, formatDate, formatMoney, formatTime, installmentDueAfterRemove, isLinked, likePattern, manilaMonth, maxPaymentAmount, monthChange, monthlyTrend, monthRange, monthTotals, netWorth, netWorthCheck, nextDueDate, outsideNetWorth, parseItems, parseMoney, parseRange, periodTotals, previousDueDate, previousMonth, progressBlocks, setAsideOf, spendName, spendingByCategory, spentAmount, startingForBalance, toInput } from "./money";
 
 describe("parseMoney", () => {
   it("reads pesos into integer centavos", () => {
@@ -623,5 +623,41 @@ describe("parseItems", () => {
     expect(parseItems(["Rice", " "], ["320", "5"])).toHaveProperty("error");
     expect(parseItems(["Rice", "Eggs"], ["320", "0"])).toHaveProperty("error");
     expect(parseItems(["Rice", "Eggs"], ["320", "-5"])).toHaveProperty("error");
+  });
+});
+
+describe("findLookAlike", () => {
+  const row = { accountId: "a", amount: 84000, direction: "out", date: "2026-12-17" } as const;
+  const entry = { type: "expense", amount: 84000, date: "2026-12-17", accountId: "a", toAccountId: null, payee: "Mom" } as const;
+
+  it("matches an outgoing row to an expense or a transfer from the same account", () => {
+    expect(findLookAlike(row, [entry])).toEqual({ label: "Mom", date: "2026-12-17" });
+    expect(findLookAlike(row, [{ ...entry, type: "transfer", payee: null, toAccountId: "b" }])).toEqual({ label: "transfer", date: "2026-12-17" });
+  });
+
+  it("matches an incoming row to income in the account or a transfer into it", () => {
+    const into = { ...row, direction: "in" } as const;
+    expect(findLookAlike(into, [{ ...entry, type: "income" }])).toBeDefined();
+    expect(findLookAlike(into, [{ ...entry, type: "transfer", accountId: "b", toAccountId: "a" }])).toBeDefined();
+    expect(findLookAlike(into, [entry])).toBeUndefined(); // an expense is not a deposit
+    expect(findLookAlike(into, [{ ...entry, type: "transfer", toAccountId: "b" }])).toBeUndefined(); // it left this account
+  });
+
+  it("allows 1 day either way, not 2", () => {
+    expect(findLookAlike(row, [{ ...entry, date: "2026-12-16" }])).toBeDefined();
+    expect(findLookAlike(row, [{ ...entry, date: "2026-12-18" }])).toBeDefined();
+    expect(findLookAlike(row, [{ ...entry, date: "2026-12-15" }])).toBeUndefined();
+    expect(findLookAlike(row, [{ ...entry, date: "2026-12-19" }])).toBeUndefined();
+  });
+
+  it("counts days across month and year edges", () => {
+    expect(findLookAlike({ ...row, date: "2027-01-01" }, [{ ...entry, date: "2026-12-31" }])).toBeDefined();
+    expect(findLookAlike({ ...row, date: "2027-01-01" }, [{ ...entry, date: "2026-12-30" }])).toBeUndefined();
+    expect(findLookAlike({ ...row, date: "2026-03-01" }, [{ ...entry, date: "2026-02-28" }])).toBeDefined();
+  });
+
+  it("ignores another account or amount", () => {
+    expect(findLookAlike(row, [{ ...entry, accountId: "b" }])).toBeUndefined();
+    expect(findLookAlike(row, [{ ...entry, amount: 84001 }])).toBeUndefined();
   });
 });

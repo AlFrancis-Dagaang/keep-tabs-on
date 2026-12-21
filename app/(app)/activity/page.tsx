@@ -18,7 +18,7 @@ import { RowActions } from "@/components/row-actions";
 import { TypeFilter } from "@/components/type-filter";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { accounts, categories, transactionItems, transactions, type Transaction } from "@/db/schema";
+import { accounts, categories, pendingImports, transactionItems, transactions, type Transaction } from "@/db/schema";
 import { getUserId } from "@/lib/auth/server";
 import { loadBalances } from "@/lib/balances";
 import { loadSetAsideItems } from "@/lib/set-aside";
@@ -36,7 +36,7 @@ const toAccounts = alias(accounts, "to_accounts");
 type Search = Promise<{ type?: string; from?: string; to?: string; all?: string; q?: string; page?: string; view?: string }>;
 type Item = { name: string; amount: number };
 type Money = (centavos: number) => string;
-type Row = Pick<Transaction, "type" | "payee" | "paidTo" | "note" | "toName" | "billId" | "debtId" | "goalId" | "installmentId" | "setAsideBillId" | "setAsideDebtId" | "setAsideGoalId" | "setAsideInstallmentId" | "received"> & { id: string; date: string; amount: number; photo: string | null; items: Item[]; setAsideName?: string | null; account: string; toAccount: string | null; category: string | null; categoryIcon: string | null };
+type Row = Pick<Transaction, "type" | "payee" | "paidTo" | "note" | "toName" | "billId" | "debtId" | "goalId" | "installmentId" | "setAsideBillId" | "setAsideDebtId" | "setAsideGoalId" | "setAsideInstallmentId" | "received"> & { source: "paste" | "gmail" | null; id: string; date: string; amount: number; photo: string | null; items: Item[]; setAsideName?: string | null; account: string; toAccount: string | null; category: string | null; categoryIcon: string | null };
 
 // The parts of a grouped expense, opened by a click on "N items".
 function Members({ items, money }: { items: Item[]; money: Money }) {
@@ -50,6 +50,7 @@ function Members({ items, money }: { items: Item[]; money: Money }) {
   );
 }
 
+const sourceLabel = { gmail: "From email", paste: "From a pasted message" };
 const dash = <span className="text-muted-foreground">—</span>;
 const note = { head: "Note", cell: (row: Row) => <TableCell data-label={row.note ? "Note" : undefined} className="text-muted-foreground">{row.note}</TableCell> };
 const categoryName = (row: Row) =>
@@ -64,7 +65,7 @@ const details = {
         {row.paidTo && <span className="text-muted-foreground"> · To {row.paidTo}</span>}
         {row.photo && <Camera className="ml-2 inline size-4 align-text-bottom text-muted-foreground" role="img" aria-label="Has a photo" />}
       </span>
-      {(row.payee || row.received) && <span className="block text-sm text-muted-foreground">{row.received && "Received"}{row.received && row.payee && " · "}{row.payee && categoryName(row)}</span>}
+      {(row.payee || row.received || row.source) && <span className="block text-sm text-muted-foreground">{[row.received && "Received", row.payee && categoryName(row), row.source && sourceLabel[row.source]].filter(Boolean).join(" · ")}</span>}
       {row.items.length > 0 && <Members items={row.items} money={money} />}
     </TableCell>
   ),
@@ -115,13 +116,14 @@ async function Activity({ searchParams }: { searchParams: Search }) {
       .select({
         id: transactions.id, type: transactions.type, accountId: transactions.accountId, toAccountId: transactions.toAccountId, categoryId: transactions.categoryId, amount: transactions.amount, date: transactions.date, createdAt: transactions.createdAt, payee: transactions.payee, received: transactions.received,
         note: transactions.note, photo: transactions.photo, toName: transactions.toName, paidTo: transactions.paidTo,
-        account: accounts.name, toAccount: toAccounts.name, category: categories.name, categoryIcon: categories.icon, billId: transactions.billId, debtId: transactions.debtId, goalId: transactions.goalId, installmentId: transactions.installmentId,
+        source: pendingImports.source, account: accounts.name, toAccount: toAccounts.name, category: categories.name, categoryIcon: categories.icon, billId: transactions.billId, debtId: transactions.debtId, goalId: transactions.goalId, installmentId: transactions.installmentId,
         setAsideBillId: transactions.setAsideBillId, setAsideDebtId: transactions.setAsideDebtId, setAsideGoalId: transactions.setAsideGoalId, setAsideInstallmentId: transactions.setAsideInstallmentId,
       })
       .from(transactions)
       .innerJoin(accounts, eq(transactions.accountId, accounts.id))
       .leftJoin(toAccounts, eq(transactions.toAccountId, toAccounts.id))
       .leftJoin(categories, eq(transactions.categoryId, categories.id))
+      .leftJoin(pendingImports, eq(pendingImports.entryId, transactions.id))
       .where(shown)
       .orderBy(desc(transactions.date), desc(transactions.createdAt))
       .limit(per).offset((page - 1) * per);
@@ -250,7 +252,7 @@ async function Activity({ searchParams }: { searchParams: Search }) {
                         tone={row.type === "income" ? "income" : undefined}
                         icon={row.type === "transfer" ? <Tile><ArrowLeftRight className="size-5" /></Tile> : <CategoryIcon icon={row.categoryIcon} size={42} />}
                         title={name}
-                        sub={[row.received ? "Received" : null, row.category && row.payee ? row.category : null, where, row.note].filter(Boolean).join(" · ")}
+                        sub={[row.received ? "Received" : null, row.category && row.payee ? row.category : null, where, row.note, row.source && sourceLabel[row.source]].filter(Boolean).join(" · ")}
                         amount={`${sign}${money(row.amount)}`}
                         href={`/activity/${row.id}`}
                         chevron

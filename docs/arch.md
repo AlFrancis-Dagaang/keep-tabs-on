@@ -26,7 +26,7 @@ All in Neon Postgres. Every table has user_id with RLS policies (Drizzle crudPol
 - users / sessions: managed by Neon Auth.
 - settings: currency (PHP | USD), setup_done. One row per user, created by first-run setup.
 - accounts: name, starting_balance, include_in_net_worth (bool, default true), sender (optional email the bank mails come from). Net worth = sum of included accounts' balances.
-- pending_imports: a message waiting to become an entry: source (paste | gmail), external_id (the Gmail id; null for a paste; unique per user), account_id, amount, direction (in | out), date, reference, original_text (max 4000), status (pending | confirmed | skipped), entry_id (set when confirmed). A note only: no balance, budget or report reads it.
+- pending_imports: a message waiting to become an entry: source (paste | gmail), external_id (the Gmail id; null for a paste; unique per user), account_id, amount, direction (in | out), date, reference, original_text (max 4000), status (pending | confirmed | skipped), entry_id (set when confirmed). A note only: no balance, budget or report reads it. An entry's source is this table joined back through entry_id; look-alikes are computed when /pending loads (`findLookAlike`), not stored.
 - ai_usage: one row per model call (model, input and output tokens, feature, the gateway generation id). No cost column: the cost is read back from the generation id or the price list.
 - categories: name, kind (spending | income).
 - transactions: type (income | expense | transfer), amount, date, account_id, to_account_id (transfers),
