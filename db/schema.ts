@@ -295,3 +295,27 @@ export const aiUsage = pgTable(
 ).enableRLS();
 
 export type PendingImport = typeof pendingImports.$inferSelect;
+
+// One row per report the Gmail script posts at the end of a run. The Pending page reads the newest; nothing else depends on it.
+export const ingestRuns = pgTable(
+  "ingest_runs",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull(),
+    at: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    kind: text({ enum: ["nightly", "backfill"] }).notNull(),
+    newCount: integer("new_count").notNull().default(0),
+    alreadyCount: integer("already_count").notNull().default(0),
+    failedCount: integer("failed_count").notNull().default(0),
+    readCount: integer("read_count").notNull().default(0), // emails read so far (a backfill batch reports the running count)
+    total: integer(), // a backfill's emails to read; null for a nightly run
+    error: text(), // why the run stopped early, or null
+  },
+  (t) => [
+    index("ingest_runs_user_at").on(t.userId, t.at),
+    check("ingest_runs_kind", sql`${t.kind} in ('nightly', 'backfill')`),
+    ownRows(t.userId),
+  ],
+).enableRLS();
+
+export type IngestRun = typeof ingestRuns.$inferSelect;

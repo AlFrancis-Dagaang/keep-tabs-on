@@ -4,7 +4,7 @@ import { parseMoney } from "@/lib/money";
 
 /**
  * Through AI Gateway: a plain "provider/model" string needs no provider package. A free-tier model, paid from the account's free credit,
- * because Haiku 5.5 needs prepaid credit. shortcut: Mistral is not zero-retention; before real mail is scanned (T-50), decide whether to switch to "anthropic/claude-haiku-5.5".
+ * because Haiku 5.5 needs prepaid credit. The owner chose Mistral for real mail (T-50) knowing it is not zero-retention; "anthropic/claude-haiku-5.5" is the switch if that changes.
  */
 export const MODEL = "mistral/mistral-5-nano";
 
