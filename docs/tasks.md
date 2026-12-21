@@ -388,11 +388,11 @@ Status: todo
 - [ ] `pnpm lint`, `pnpm test` and `pnpm build` pass
 
 ## T-47: Paste a message into a pending entry
-Status: todo
+Status: done
 - [x] Additive migration adds `pending_imports` (source, external id unique per user, account, amount, direction, date, reference, original text, status) and `ai_usage` (time, model, tokens, feature)
 - [x] A Pending page (sidebar and phone More) has "Paste a message": pick an account, paste text, and a pending row shows amount, direction, date and reference beside the original text
 - [x] The extractor (AI SDK + Zod, `mistral/mistral-5-nano` through AI Gateway on the free credit, model string checked in the live model list) reads the 15 real redacted emails in `knowledge/tasks/T-47-fixtures.md` (13 payment emails from MariBank, BPI, CIMB, GCash and Shopee, and 2 that are not payments) with amount, direction and reference right every time and no row for the 2 non-payments; the fixtures are in the tests
-- [ ] Each model call writes an `ai_usage` row; a monthly budget is set in AI Gateway and shows in its dashboard
+- [x] Each model call writes an `ai_usage` row; a monthly budget is set in AI Gateway and shows in its dashboard
 - [x] A pending row changes no balance, budget or report
 - [x] `pnpm lint`, `pnpm test` (DB tests 3 times) and `pnpm build` pass; additive migration on dev; the dev key only in `.env.local`, nothing for AI in Vercel env
 
@@ -413,14 +413,16 @@ Status: done
 - [x] Unchanged: sign-in, RLS, every figure
 - [x] `pnpm lint`, `pnpm test` and `pnpm build` pass
 
-## T-50: Scan Gmail: now, nightly and backfill
+## T-50: Gmail through the owner's Apps Script
 Status: todo
-- [ ] "Scan now" on the Pending page reads mail from my accounts' senders for the last 3 days and creates pending rows by Gmail id
-- [ ] A Gmail id already saved is skipped before the model is called; each email is saved as it is processed, so a scan stopped halfway can run again with no doubles
-- [ ] A Vercel Schedule runs the same scan at 11 pm Manila time as me (not as a request user); the page shows "Last scan: time, N new, N already saved" and what failed, if anything
-- [ ] "Backfill" takes 1 to 6 months and runs in background batches, so one function timeout cannot lose the run; progress shows ("120 of 400 read") and overlapping the nightly scan creates no doubles
-- [ ] After the first backfill the AI Gateway total is checked and written in the plan outcome
-- [ ] `pnpm lint`, `pnpm test` (DB tests 3 times) and `pnpm build` pass; run on real emails on dev
+- [ ] `POST /api/ingest` takes one email (Gmail id, sender, received time, text). A missing or wrong secret gets 401 and writes nothing; with the secret or owner id unset it refuses (503)
+- [ ] The email goes to the account whose Sender is that address; no match gives no row. A Gmail id already saved is skipped before the model is called; each email is saved as it is processed, so a run stopped halfway can run again with no doubles; a reference already in that account is not added again
+- [ ] `GET /api/ingest/senders` returns the senders listed on the accounts, so they are never copied into the script
+- [ ] A script in the repo (`scripts/gmail-forwarder.gs`) runs in my Google account nightly around 11 pm Manila time, reads mail from those senders for the last 3 days and posts each email; it can run now by pressing Run in the script editor
+- [ ] Each run reports to `POST /api/ingest/runs`; the Pending page shows "Last run: time, N new, N already saved" and what failed, and says so when no run has reported for 2 days
+- [ ] "Backfill" in the script reads 1 to 6 months in background batches, so one 6-minute limit cannot lose the run; progress shows on the page ("120 of 400 read"); overlapping the nightly run creates no doubles
+- [ ] After the first backfill the AI cost is checked and written in the plan outcome
+- [ ] `pnpm lint`, `pnpm test` (DB tests 3 times) and `pnpm build` pass; additive migration on dev; the 15 real redacted emails go through the endpoint on dev, then a first small real run from my script
 
 ## T-51: GCash texts from the iPhone
 Status: deferred (bank emails come first; picked up later if wanted)
