@@ -198,6 +198,22 @@ export function monthTotals(month: string, entries: SpentEntry[], outside: Set<s
   };
 }
 
+/** The Monday and the Sunday (YYYY-MM-DD) of the week that holds `today`. */
+export function weekRange(today: string): { from: string; to: string } {
+  const day = new Date(`${today}T00:00:00Z`);
+  const from = new Date(day.getTime() - ((day.getUTCDay() + 6) % 7) * 86_400_000);
+  return { from: from.toISOString().slice(0, 10), to: new Date(from.getTime() + 6 * 86_400_000).toISOString().slice(0, 10) };
+}
+
+/** Income (not received) and spent from `from` to `to`, both included; the same rules as monthTotals. */
+export function weekTotals(from: string, to: string, entries: SpentEntry[], outside: Set<string>) {
+  const inWeek = entries.filter((e) => e.date >= from && e.date <= to);
+  return {
+    income: inWeek.filter((e) => e.type === "income" && !e.received).reduce((sum, e) => sum + e.amount, 0),
+    spent: inWeek.reduce((sum, e) => sum + spentAmount(e, outside), 0),
+  };
+}
+
 /** Whether an entry is money received from someone: flagged income, or a transfer from an account outside net worth into a net-worth one. */
 export function isReceived(e: Pick<SpentEntry, "type" | "accountId" | "toAccountId" | "received">, outside: Set<string>): boolean {
   return e.type === "income" ? e.received : e.type === "transfer" && outside.has(e.accountId) && !!e.toAccountId && !outside.has(e.toAccountId);

@@ -190,6 +190,13 @@
       "when": 1797846595585,
       "tag": "0026_minor_vin_gonzales",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797923294604,
+      "tag": "0027_certain_silver_samurai",
+      "breakpoints": true
     }
   ]
 }

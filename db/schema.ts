@@ -323,4 +323,15 @@ export const ingestRuns = pgTable(
   ],
 ).enableRLS();
 
+/** Telegram updates already answered, so a repeat delivery is ignored. Only the owner's updates are saved. */
+export const telegramUpdates = pgTable(
+  "telegram_updates",
+  {
+    updateId: bigint("update_id", { mode: "number" }).primaryKey(),
+    userId: uuid("user_id").notNull(),
+    at: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [ownRows(t.userId)],
+).enableRLS();
+
 export type IngestRun = typeof ingestRuns.$inferSelect;

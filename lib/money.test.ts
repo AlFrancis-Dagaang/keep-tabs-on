@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type InsightEntry, accountHistory, balanceOf, balancesAfterEdit, billsDueSoon, billStatus, type BudgetExpense, budgetFor, budgetHistory, currencySymbol, debtLeft, type Entry, findLookAlike, formatDate, formatMoney, formatTime, installmentDueAfterRemove, isLinked, likePattern, manilaMonth, maxPaymentAmount, monthChange, monthlyTrend, monthRange, monthTotals, netWorth, netWorthCheck, nextDueDate, outsideNetWorth, parseItems, parseMoney, parseRange, periodTotals, previousDueDate, previousMonth, progressBlocks, setAsideOf, spendName, spendingByCategory, spentAmount, startingForBalance, toInput } from "./money";
+import { type InsightEntry, accountHistory, balanceOf, balancesAfterEdit, billsDueSoon, billStatus, type BudgetExpense, budgetFor, budgetHistory, currencySymbol, debtLeft, type Entry, findLookAlike, formatDate, formatMoney, formatTime, installmentDueAfterRemove, isLinked, likePattern, manilaMonth, maxPaymentAmount, monthChange, monthlyTrend, monthRange, monthTotals, netWorth, netWorthCheck, nextDueDate, outsideNetWorth, parseItems, parseMoney, parseRange, periodTotals, previousDueDate, previousMonth, progressBlocks, setAsideOf, spendName, spendingByCategory, spentAmount, startingForBalance, toInput, weekRange, weekTotals } from "./money";
 
 describe("parseMoney", () => {
   it("reads pesos into integer centavos", () => {
@@ -659,5 +659,21 @@ describe("findLookAlike", () => {
   it("ignores another account or amount", () => {
     expect(findLookAlike(row, [{ ...entry, accountId: "b" }])).toBeUndefined();
     expect(findLookAlike(row, [{ ...entry, amount: 84001 }])).toBeUndefined();
+  });
+});
+
+describe("weekRange", () => {
+  it("runs Monday to Sunday, across a month end and a year end", () => {
+    expect(weekRange("2026-12-23")).toEqual({ from: "2026-12-21", to: "2026-12-27" });
+    expect(weekRange("2026-12-21")).toEqual({ from: "2026-12-21", to: "2026-12-27" });
+    expect(weekRange("2026-12-27")).toEqual({ from: "2026-12-21", to: "2026-12-27" });
+    expect(weekRange("2026-12-31")).toEqual({ from: "2026-12-28", to: "2027-01-03" });
+  });
+});
+
+describe("weekTotals", () => {
+  const e = (type: "income" | "expense", amount: number, date: string, received = false) => ({ type, amount, date, accountId: "a", toAccountId: null, toName: null, received });
+  it("counts both ends of the week, leaves out received money and other weeks", () => {
+    expect(weekTotals("2026-12-21", "2026-12-27", [e("income", 100, "2026-12-21"), e("income", 50, "2026-12-27"), e("income", 7, "2026-12-22", true), e("expense", 30, "2026-12-27"), e("expense", 9, "2026-12-28"), e("expense", 9, "2026-12-20")], new Set())).toEqual({ income: 150, spent: 30 });
   });
 });
