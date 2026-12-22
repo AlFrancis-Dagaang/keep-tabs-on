@@ -414,15 +414,14 @@ Status: done
 - [x] `pnpm lint`, `pnpm test` and `pnpm build` pass
 
 ## T-50: Gmail through the owner's Apps Script
-Status: todo
-- [ ] `POST /api/ingest` takes one email (Gmail id, sender, received time, text). A missing or wrong secret gets 401 and writes nothing; with the secret or owner id unset it refuses (503)
-- [ ] The email goes to the account whose Sender is that address; no match gives no row. A Gmail id already saved is skipped before the model is called; each email is saved as it is processed, so a run stopped halfway can run again with no doubles; a reference already in that account is not added again
-- [ ] `GET /api/ingest/senders` returns the senders listed on the accounts, so they are never copied into the script
-- [ ] A script in the repo (`scripts/gmail-forwarder.gs`) runs in my Google account nightly around 11 pm Manila time, reads mail from those senders for the last 3 days and posts each email; it can run now by pressing Run in the script editor
-- [ ] Each run reports to `POST /api/ingest/runs`; the Pending page shows "Last run: time, N new, N already saved" and what failed, and says so when no run has reported for 2 days
-- [ ] "Backfill" in the script reads 1 to 6 months in background batches, so one 6-minute limit cannot lose the run; progress shows on the page ("120 of 400 read"); overlapping the nightly run creates no doubles
-- [ ] After the first backfill the AI cost is checked and written in the plan outcome
-- [ ] `pnpm lint`, `pnpm test` (DB tests 3 times) and `pnpm build` pass; additive migration on dev; the 15 real redacted emails go through the endpoint on dev, then a first small real run from my script
+Status: done
+- [x] `POST /api/ingest` takes one email (Gmail id, sender, received time, text). A missing or wrong secret gets 401 and writes nothing; with the secret or owner id unset it refuses (503)
+- [x] The email goes to the account whose Sender is that address; no match gives no row. A Gmail id already saved is skipped before the model is called; each email is saved as it is processed, so a run stopped halfway can run again with no doubles; a reference already in that account is not added again
+- [x] `GET /api/ingest/senders` returns the senders listed on the accounts, so they are never copied into the script
+- [x] A script in the repo (`scripts/gmail-forwarder.gs`) runs in my Google account nightly around 11 pm Manila time, reads mail from those senders for the last 3 days and posts each email; it can run now by pressing Run in the script editor
+- [x] Each run reports to `POST /api/ingest/runs`; the Pending page shows "Last run: time, N new, N already saved" and what failed, and says so when no run has reported for 2 days
+- [x] `pnpm lint`, `pnpm test` (DB tests 3 times) and `pnpm build` pass; additive migration on dev; the 15 real redacted emails go through the endpoint on dev, then a first small real run from my script
+(Backfill of older mail and its cost check were dropped on 2026-12-22: automating started on Dec 18, so older mail is not wanted.)
 
 ## T-51: GCash texts from the iPhone
 Status: deferred (bank emails come first; picked up later if wanted)
