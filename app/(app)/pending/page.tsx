@@ -1,12 +1,13 @@
-import { and, asc, between, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { Suspense } from "react";
 import { LoadingBar } from "@/components/loading-bar";
 import { PageHeader } from "@/components/page-header";
-import { accounts, categories, ingestRuns, pendingImports, settings, transactions } from "@/db/schema";
+import { accounts, categories, ingestRuns, pendingImports, settings } from "@/db/schema";
 import { getUserId } from "@/lib/auth/server";
 import { loadBalances } from "@/lib/balances";
 import { withUser } from "@/lib/db";
 import { findLookAlike } from "@/lib/money";
+import { loadNearEntries } from "@/lib/pending";
 import { loadSetAsideItems } from "@/lib/set-aside";
 import { PasteForm } from "./paste-form";
 import { PendingList } from "./pending-list";
@@ -33,8 +34,6 @@ async function Pending() {
       .from(pendingImports).innerJoin(accounts, eq(pendingImports.accountId, accounts.id))
       .where(and(eq(pendingImports.userId, userId), eq(pendingImports.status, "pending")))
       .orderBy(desc(pendingImports.createdAt));
-    const dates = rows.map((row) => Date.parse(`${row.date}T00:00:00Z`));
-    const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
     return {
       rows,
       scanRequested: (await tx.select({ at: settings.scanRequestedAt }).from(settings).where(eq(settings.userId, userId)))[0]?.at != null,
@@ -44,11 +43,7 @@ async function Pending() {
       choices: await tx.select({ id: categories.id, name: categories.name, kind: categories.kind, icon: categories.icon })
         .from(categories).where(eq(categories.userId, userId)).orderBy(asc(categories.name)),
       setAsideItems: await loadSetAsideItems(tx, userId),
-      // Entries a pending row could be a copy of: its amount, within a day of any row (findLookAlike narrows it per row).
-      near: rows.length === 0 ? [] : await tx
-        .select({ type: transactions.type, amount: transactions.amount, date: transactions.date, accountId: transactions.accountId, toAccountId: transactions.toAccountId, payee: transactions.payee })
-        .from(transactions)
-        .where(and(eq(transactions.userId, userId), inArray(transactions.amount, rows.map((row) => row.amount)), between(transactions.date, day(Math.min(...dates) - dayMs), day(Math.max(...dates) + dayMs)))),
+      near: await loadNearEntries(tx, userId, rows),
     };
   });
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());

@@ -49,19 +49,24 @@ function plainBody(payload) {
 }
 
 // Runs one scan of the last DAYS days. Skips when another run holds the lock; returns whether it ran.
-function nightly() {
+function runScan(requested) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(0)) return false;
   try {
-    scan();
+    scan(requested);
   } finally {
     lock.releaseLock();
   }
   return true;
 }
 
-function scan() {
-  const run = { kind: "nightly", new: 0, already: 0, failed: 0, read: 0 };
+// The daily trigger: scan, then have the app message the pending cards and any net worth warning. Its trigger passes an event, so it takes no argument.
+function nightly() {
+  if (runScan(false)) call("/api/ingest/notify", "post");
+}
+
+function scan(requested) {
+  const run = { kind: "nightly", new: 0, already: 0, failed: 0, read: 0, requested };
   let error;
   try {
     const senders = JSON.parse(call("/api/ingest/senders", "get").getContentText()).senders;
@@ -116,7 +121,7 @@ function checkForScan() {
     requested = JSON.parse(call("/api/ingest/scan-request", "post").getContentText()).requested === true;
   } catch (e) {}
   lock.releaseLock();
-  if (requested) nightly();
+  if (requested) runScan(true);
 }
 
 function installScanPoller() {
