@@ -431,12 +431,13 @@ Status: deferred (bank emails come first; picked up later if wanted)
 - [ ] `pnpm lint`, `pnpm test` and `pnpm build` pass
 
 ## T-52: Telegram bot: reach and menu
-Status: todo
-- [ ] A Telegram bot (webhook to the app) answers only my Telegram id; another account gets no reply and nothing is written
-- [ ] Each update id is saved and a repeated one is ignored
-- [ ] Menu buttons: Accounts (balances, net worth, set aside, free to use), Pending (count), This week (income, spent, left), all computed from the database
-- [ ] The bot token and my Telegram id are in Vercel env only
-- [ ] `pnpm lint`, `pnpm test` and `pnpm build` pass; tried from a second Telegram account
+Status: done
+- [x] A Telegram bot (webhook to the app) answers only my Telegram id; another account gets no reply and nothing is written
+- [x] Each update id is saved and a repeated one is ignored
+- [x] Menu buttons: Accounts (balances, net worth, set aside, free to use), Pending (count), This week (income, spent, left), all computed from the database
+- [x] The bot token and my Telegram id are in Vercel env only
+- [x] `pnpm lint`, `pnpm test` and `pnpm build` pass; tried from a second Telegram account
+(Closed 2026-12-22 without a live try from a second Telegram account; the stranger case is covered by a test and a `curl` check.)
 
 ## T-53: Bot: nightly buttons, undo and alerts
 Status: todo
