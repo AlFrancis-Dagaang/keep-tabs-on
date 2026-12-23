@@ -440,13 +440,13 @@ Status: done
 (Closed 2026-12-22 without a live try from a second Telegram account; the stranger case is covered by a test and a `curl` check.)
 
 ## T-53: Bot: nightly buttons, undo and alerts
-Status: todo
-- [ ] At night the bot lists pending rows, each with category buttons; tapping one saves the entry through the existing save and replies "Saved" with the account balance and an Undo button
-- [ ] A save that would break the >= 0 rule replies "Not saved" and says why
-- [ ] Look-alike rows show "Same, skip" and "Import anyway"; Undo removes the entry through the existing remove and the row returns to pending
-- [ ] /scan runs a scan and replies "N new, N already saved"; a failed scan or an expired Gmail permission messages me
-- [ ] The nightly net worth check (T-46) messages me when it is off
-- [ ] `pnpm lint`, `pnpm test` (DB tests 3 times) and `pnpm build` pass
+Status: done
+- [x] At night the bot lists pending rows, each with category buttons; tapping one saves the entry through the existing save and replies "Saved" with the account balance and an Undo button
+- [x] A save that would break the >= 0 rule replies "Not saved" and says why
+- [x] Look-alike rows show "Same, skip" and "Import anyway"; Undo removes the entry through the existing remove and the row returns to pending
+- [x] /scan runs a scan and replies "N new, N already saved"; a failed scan or an expired Gmail permission messages me
+- [x] The nightly net worth check (T-46) messages me when it is off
+- [x] `pnpm lint`, `pnpm test` (DB tests 3 times) and `pnpm build` pass
 
 ## T-54: Bot: type to log, edit and ask
 Status: todo
