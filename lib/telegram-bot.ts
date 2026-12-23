@@ -176,7 +176,13 @@ export async function handleUpdate(userId: string, ownerId: number, body: unknow
   if (!fresh) return "repeat";
   if (tap) {
     await bot.answer(tap.id).catch(() => undefined); // only stops the spinner
-    if (tap.data && tap.message) await handleCallback(userId, tap.data, tap.message.chat.id, tap.message.message_id, tap.message.text ?? "", bot);
+    if (tap.data && tap.message) {
+      // A tap that fails says why in the chat; otherwise the spinner stops and nothing shows.
+      await handleCallback(userId, tap.data, tap.message.chat.id, tap.message.message_id, tap.message.text ?? "", bot).catch(async (error) => {
+        console.error("telegram tap failed", error instanceof Error ? error.message : error);
+        await bot.send(tap.message!.chat.id, `That tap failed: ${error instanceof Error ? error.message : "unknown error"}`).catch(() => undefined);
+      });
+    }
     return "replied";
   }
   if (!message?.text) return "ignored";

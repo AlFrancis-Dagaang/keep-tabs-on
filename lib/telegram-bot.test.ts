@@ -155,6 +155,19 @@ describe.skipIf(!process.env.DATABASE_URL)("Telegram bot", () => {
     }
   });
 
+  it("tells the owner in the chat when a tap fails", async () => {
+    const user = randomUUID();
+    await setup(user);
+    const { sent, bot } = fakeBot();
+    try {
+      await handleUpdate(user, OWNER, message(1, "pending"), bot);
+      await handleUpdate(user, OWNER, tap(2, data(sent[0].markup, "Skip")),{ ...bot, edit: async () => { throw new Error("Telegram editMessageText answered 400"); } });
+      expect(sent.at(-1)!.text).toBe("That tap failed: Telegram editMessageText answered 400");
+    } finally {
+      await cleanup(user);
+    }
+  });
+
   it("saves once when the same button is tapped twice", async () => {
     const user = randomUUID();
     await setup(user);
