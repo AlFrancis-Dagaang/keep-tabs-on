@@ -1,10 +1,14 @@
-import { and, asc, desc, eq } from "drizzle-orm";
+import type { LanguageModel } from "ai";
+import { and, asc, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
-import { accounts, categories, pendingImports, settings, telegramUpdates } from "@/db/schema";
+import { accounts, aiUsage, botDrafts, categories, pendingImports, settings, telegramUpdates, transactions } from "@/db/schema";
 import { loadBalances } from "@/lib/balances";
+import { type Context, cardText, type Fields, needsCategory, oneLine, type Payload, payload, resolveIntent } from "@/lib/bot-draft";
+import { callsToday, dailyCalls, feature, maxReply, promptContext, readIntent } from "@/lib/bot-intent";
 import { type Tx, withUser } from "@/lib/db";
-import { removeEntry, writeEntry } from "@/lib/entries";
-import { type Currency, findLookAlike, formatDate, formatMoney, manilaMonth, netWorth, netWorthCheck, outsideNetWorth, weekRange, weekTotals } from "@/lib/money";
+import { type EntryInput, removeEntry, type Saved, writeEntry } from "@/lib/entries";
+import { MODEL } from "@/lib/extract";
+import { type Currency, findLookAlike, formatDate, formatMoney, manilaMonth, monthRange, netWorth, netWorthCheck, outsideNetWorth, weekRange, weekTotals } from "@/lib/money";
 import { claimPending, confirmedRowOf, loadNearEntries, pendingNote, requestScan, summaryLine, unconfirmPending } from "@/lib/pending";
 import { loadSetAsideRows, totalsByAccount } from "@/lib/set-aside";
 import { type Bot, decodeId, encodeId, type Markup } from "@/lib/telegram";
@@ -45,10 +49,11 @@ async function moneyFor(tx: Tx, userId: string) {
   return (centavos: number) => formatMoney(centavos, (row?.currency ?? "PHP") as Currency);
 }
 
-const categoryButtons = (rowId: string, list: { id: string; name: string }[]): Markup => ({
+/** One button per category, 3 to a line; `pick` and `drop` are the callback letters (a pending card saves or skips, a typed card picks or cancels). */
+const categoryButtons = (rowId: string, list: { id: string; name: string }[], pick = "c", drop: [string, string] = ["s", "Skip"]): Markup => ({
   inline_keyboard: [
-    ...Array.from({ length: Math.ceil(list.length / 3) }, (_, line) => list.slice(line * 3, line * 3 + 3).map((category) => ({ text: category.name, callback_data: `c:${encodeId(rowId)}:${encodeId(category.id)}` }))),
-    [{ text: "Skip", callback_data: `s:${encodeId(rowId)}` }],
+    ...Array.from({ length: Math.ceil(list.length / 3) }, (_, line) => list.slice(line * 3, line * 3 + 3).map((category) => ({ text: category.name, callback_data: `${pick}:${encodeId(rowId)}:${encodeId(category.id)}` }))),
+    [{ text: drop[1], callback_data: `${drop[0]}:${encodeId(rowId)}` }],
   ],
 });
 
@@ -112,7 +117,126 @@ export async function weekText(tx: Tx, userId: string, today: string, money: (ce
   return [`This week, ${formatDate(from)} to ${formatDate(to)}`, `Income: ${money(income)}`, `Spent: ${money(spent)}`, `Left: ${signed(income - spent, money)}`].join("\n");
 }
 
-const callbackData = /^([csau]):([\w-]{22})(?::([\w-]{22}))?$/;
+const callbackData = /^([csauyngpek]):([\w-]{22})(?::([\w-]{22}))?$/;
+
+const savedText = (saved: Saved) => [`Saved ${saved.amount}${saved.category ? ` · ${saved.category}` : ""}`, saved.chip, ...saved.balances.map((account) => `${account.name} now ${account.now}`)].join("\n");
+
+/** Accounts, categories, pending rows and recent entries as the typed path and the cards name them. Entries the app would not edit (linked, split, set aside, with a photo) are left out. */
+async function loadContext(tx: Tx, userId: string, money: Context["money"], today: string): Promise<Context> {
+  const { accounts: accountRows } = await loadBalances(tx, userId);
+  const categoryRows = await tx.select({ id: categories.id, name: categories.name, kind: categories.kind }).from(categories).where(eq(categories.userId, userId)).orderBy(asc(categories.name));
+  const pendingRows = await tx.select({ id: pendingImports.id, accountId: pendingImports.accountId, amount: pendingImports.amount, direction: pendingImports.direction, date: pendingImports.date, title: pendingImports.summaryTitle, text: pendingImports.originalText, detail: pendingImports.summaryDetail, reference: pendingImports.reference })
+    .from(pendingImports).where(and(eq(pendingImports.userId, userId), eq(pendingImports.status, "pending"))).orderBy(desc(pendingImports.createdAt)).limit(maxCards);
+  const recent = await tx.select({ id: transactions.id, type: transactions.type, accountId: transactions.accountId, toAccountId: transactions.toAccountId, categoryId: transactions.categoryId, amount: transactions.amount, date: transactions.date, payee: transactions.payee, note: transactions.note, received: transactions.received })
+    .from(transactions)
+    .where(and(eq(transactions.userId, userId), isNull(transactions.billId), isNull(transactions.debtId), isNull(transactions.installmentId), isNull(transactions.setAsideBillId), isNull(transactions.setAsideDebtId), isNull(transactions.setAsideGoalId), isNull(transactions.setAsideInstallmentId), isNull(transactions.photo),
+      sql`not exists (select 1 from transaction_items i where i.transaction_id = ${transactions.id})`))
+    .orderBy(desc(transactions.createdAt)).limit(15);
+  const [last] = await tx.select({ accountId: transactions.accountId }).from(transactions).where(eq(transactions.userId, userId)).orderBy(desc(transactions.createdAt)).limit(1);
+  const [draft] = await tx.select({ payload: botDrafts.payload }).from(botDrafts)
+    .where(and(eq(botDrafts.userId, userId), eq(botDrafts.status, "open"), gt(botDrafts.createdAt, sql`now() - interval '1 day'`))).orderBy(desc(botDrafts.createdAt)).limit(1);
+  const open = payload.safeParse(draft?.payload);
+  return {
+    today, money, accounts: accountRows, categories: categoryRows, lastAccountId: last?.accountId, open: open.success ? open.data : undefined,
+    pending: pendingRows.map((row) => ({ id: row.id, accountId: row.accountId, amount: row.amount, direction: row.direction, date: row.date, note: pendingNote({ summaryTitle: row.title, summaryDetail: row.detail, reference: row.reference }), label: row.title ?? summaryLine(row.text) })),
+    entries: recent,
+  };
+}
+
+const draftButtons = (draftId: string, p: Payload, ctx: Context): Markup => {
+  const id = encodeId(draftId);
+  if (needsCategory(p)) {
+    const kind = p.kind !== "remove" && p.after.type === "income" ? "income" : "spending";
+    return categoryButtons(draftId, ctx.categories.filter((category) => category.kind === kind).slice(0, maxCategories), "k", ["n", "Cancel"]);
+  }
+  return { inline_keyboard: p.kind === "remove"
+    ? [[{ text: "Remove", callback_data: `y:${id}` }, { text: "Cancel", callback_data: `n:${id}` }]]
+    : [[{ text: "Confirm", callback_data: `y:${id}` }, { text: "Change account", callback_data: `g:${id}` }], [{ text: "Edit", callback_data: `e:${id}` }, { text: "Cancel", callback_data: `n:${id}` }]] };
+};
+
+/** A tap on a typed-path card: Confirm, Cancel, Change account (and the pick), Edit (a hint) or a category pick. */
+async function handleDraft(userId: string, action: string, draftId: string, second: string | undefined, chatId: number, messageId: number, bot: Bot) {
+  const picked = second && decodeId(second);
+  const result = await withUser(userId, async (tx): Promise<{ text: string; markup?: Markup } | { send: string }> => {
+    const [row] = await tx.select().from(botDrafts).where(and(eq(botDrafts.id, draftId), eq(botDrafts.userId, userId), eq(botDrafts.status, "open"), gt(botDrafts.createdAt, sql`now() - interval '1 day'`)));
+    const parsed = payload.safeParse(row?.payload);
+    if (!parsed.success) return { text: "Already handled." };
+    const draft = parsed.data;
+    const money = await moneyFor(tx, userId);
+    const ctx = await loadContext(tx, userId, money, "");
+    const setStatus = (status: "done" | "cancelled") => tx.update(botDrafts).set({ status }).where(eq(botDrafts.id, draftId));
+    const card = async (next: Payload) => {
+      await tx.update(botDrafts).set({ payload: next }).where(eq(botDrafts.id, draftId));
+      return { text: cardText(next, ctx), markup: draftButtons(draftId, next, ctx) };
+    };
+
+    if (action === "n") { await setStatus("cancelled"); return { text: "Cancelled." }; }
+    if (action === "e") return { send: "Type the change, e.g. make it 450 or put it under Transport." };
+    if (action === "g") return { text: cardText(draft, ctx), markup: { inline_keyboard: [...Array.from({ length: Math.ceil(ctx.accounts.length / 3) }, (_, line) => ctx.accounts.slice(line * 3, line * 3 + 3).map((account) => ({ text: account.name, callback_data: `p:${encodeId(draftId)}:${encodeId(account.id)}` }))), [{ text: "Back", callback_data: `p:${encodeId(draftId)}` }]] } };
+    if (action === "p" || action === "k") {
+      if (draft.kind === "remove") return { text: "Already handled." };
+      const kind = draft.after.type === "income" ? "income" : "spending";
+      const valid = action === "p" ? ctx.accounts.some((account) => account.id === picked) : ctx.categories.some((category) => category.id === picked && category.kind === kind && draft.after.type !== "transfer");
+      if (!picked || !valid) return { text: cardText(draft, ctx), markup: draftButtons(draftId, draft, ctx) };
+      const next: Payload = { ...draft, after: { ...draft.after, ...(action === "p" ? { accountId: picked } : { categoryId: picked }) } };
+      if (next.after.type === "transfer" && next.after.accountId === next.after.toAccountId) return { text: "A transfer needs two different accounts.", markup: draftButtons(draftId, draft, ctx) };
+      return card(next);
+    }
+
+    // Confirm: the same writes as the app, so the >= 0 check is one code path. A refusal leaves the card open.
+    if (draft.kind === "remove") {
+      const { error } = await removeEntry(tx, userId, money, draft.entryId);
+      if (error) return { send: `Not saved: ${error}` };
+      await setStatus("done");
+      return { text: "Removed." };
+    }
+    const after: Fields = draft.after;
+    if (after.type !== "transfer" && !after.categoryId) return { send: "Not saved: Pick a category." };
+    const common = { accountId: after.accountId, amount: after.amount, date: after.date, payee: after.payee, note: after.note };
+    const entry: EntryInput = after.type === "transfer" ? { ...common, type: "transfer", toAccountId: after.toAccountId!, toName: "" } : { ...common, type: after.type, categoryId: after.categoryId! };
+    const { errors, saved, entryId } = await writeEntry(tx, userId, money, { id: draft.kind === "edit" ? draft.entryId : undefined, entry, setAside: "", received: after.received, pendingId: draft.kind === "pending" ? draft.pendingId : undefined });
+    if (errors) return { send: `Not saved: ${Object.values(errors)[0]}` };
+    await setStatus("done");
+    return { text: saved ? savedText(saved) : `Updated.\n${oneLine(after, ctx)}`, markup: draft.kind === "pending" && entryId ? { inline_keyboard: [[{ text: "Undo", callback_data: `u:${encodeId(entryId)}` }]] } : undefined };
+  });
+  return "send" in result ? bot.send(chatId, result.send) : bot.edit(chatId, messageId, result.text, result.markup);
+}
+
+/** The answer to a typed question: this week, this month or today, from the same rules as the This week button, optionally for one category. */
+async function askText(tx: Tx, userId: string, ask: Extract<ReturnType<typeof resolveIntent>, { ask: unknown }>["ask"], today: string, money: (centavos: number) => string) {
+  const { accounts: accountRows, entries } = await loadBalances(tx, userId);
+  const { from, to } = ask.period === "today" ? { from: today, to: today } : ask.period === "week" ? weekRange(today) : monthRange(manilaMonth(new Date(`${today}T00:00:00Z`)));
+  const { income, spent } = weekTotals(from, to, ask.category ? entries.filter((entry) => entry.categoryId === ask.category!.id) : entries, outsideNetWorth(accountRows));
+  const when = ask.period === "today" ? "today" : `${ask.period === "week" ? "this week" : "this month"}, ${formatDate(from)} to ${formatDate(to)}`;
+  return `${ask.measure === "income" ? "Income" : "Spent"}${ask.category ? ` on ${ask.category.name}` : ""} ${when}: ${money(ask.measure === "income" ? income : spent)}`;
+}
+
+/** A typed message: the model reads it into an intent, code resolves it, and the reply is a card (nothing saved), an answer or a question back. At most dailyCalls reach the model a day. */
+async function typed(userId: string, chatId: number, raw: string, today: string, bot: Bot, deps: { model?: LanguageModel }) {
+  const say = (text: string, markup?: Markup) => bot.send(chatId, text.slice(0, maxReply), markup);
+  const start = await withUser(userId, async (tx) => {
+    if ((await callsToday(tx, userId)) >= dailyCalls) return undefined;
+    const money = await moneyFor(tx, userId);
+    return await loadContext(tx, userId, money, today);
+  });
+  if (!start) return say(`Daily limit reached: ${dailyCalls} typed messages. Use the buttons or the app; it resets at midnight.`);
+  let read;
+  try {
+    read = await readIntent(raw, promptContext(start), deps); // no transaction open while the model answers
+  } catch (error) {
+    console.error("telegram typed message failed", error instanceof Error ? error.message : error);
+    return say("I couldn't read that just now. Use the buttons or the app.");
+  }
+  const resolved = read.intent ? resolveIntent(read.intent, start) : { reply: 'I didn\'t get that. Try "ate 500 mcdo".' };
+  const out = await withUser(userId, async (tx) => {
+    await tx.insert(aiUsage).values({ userId, model: MODEL, feature, inputTokens: read.usage.inputTokens, outputTokens: read.usage.outputTokens, generationId: read.usage.generationId });
+    if ("reply" in resolved) return { text: resolved.reply };
+    if ("ask" in resolved) return { text: await askText(tx, userId, resolved.ask, today, start.money) };
+    const [{ id }] = await tx.insert(botDrafts).values({ userId, kind: resolved.draft.kind, payload: resolved.draft }).returning({ id: botDrafts.id });
+    return { text: cardText(resolved.draft, start), markup: draftButtons(id, resolved.draft, start) };
+  });
+  return say(out.text, "markup" in out ? out.markup : undefined);
+}
 
 /** A tap on a button of a pending card: save, skip, Import anyway (shows the categories) or Undo. */
 async function handleCallback(userId: string, data: string, chatId: number, messageId: number, text: string, bot: Bot) {
@@ -121,6 +245,7 @@ async function handleCallback(userId: string, data: string, chatId: number, mess
   if (!id) return;
   const done = (reply: string) => bot.edit(chatId, messageId, reply);
 
+  if ("yngpek".includes(action)) return handleDraft(userId, action, id, second, chatId, messageId, bot);
   if (action === "s") {
     const skipped = await withUser(userId, (tx) => claimPending(tx, userId, id, "skipped"));
     return done(skipped ? "Skipped." : "Already handled.");
@@ -157,7 +282,7 @@ async function handleCallback(userId: string, data: string, chatId: number, mess
   });
   if ("why" in result) return result.why === "Already handled." ? done(result.why) : bot.send(chatId, `Not saved: ${result.why}`);
   const { saved } = result;
-  return bot.edit(chatId, messageId, [`Saved ${saved.amount}${saved.category ? ` · ${saved.category}` : ""}`, saved.chip, ...saved.balances.map((account) => `${account.name} now ${account.now}`)].join("\n"),
+  return bot.edit(chatId, messageId, savedText(saved),
     { inline_keyboard: [[{ text: "Undo", callback_data: `u:${encodeId(result.entryId)}` }]] });
 }
 
@@ -165,7 +290,7 @@ async function handleCallback(userId: string, data: string, chatId: number, mess
  * One Telegram update. Order is the safety: a sender who is not the owner is stopped before anything is read or written; the update id is
  * saved before the answer, so a repeat delivery gets no second reply.
  */
-export async function handleUpdate(userId: string, ownerId: number, body: unknown, bot: Bot): Promise<"ignored" | "stranger" | "repeat" | "replied"> {
+export async function handleUpdate(userId: string, ownerId: number, body: unknown, bot: Bot, deps: { model?: LanguageModel } = {}): Promise<"ignored" | "stranger" | "repeat" | "replied"> {
   const parsed = update.safeParse(body);
   const message = parsed.success ? parsed.data.message : undefined;
   const tap = parsed.success ? parsed.data.callback_query : undefined;
@@ -189,6 +314,13 @@ export async function handleUpdate(userId: string, ownerId: number, body: unknow
 
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
   const text = message.text.trim().toLowerCase();
+  if (!["pending", "accounts", "this week", "/scan"].includes(text)) {
+    await typed(userId, message.chat.id, message.text.trim(), today, bot, deps).catch(async (error) => {
+      console.error("telegram typed message failed", error instanceof Error ? error.message : error);
+      await bot.send(message.chat.id, `That failed: ${error instanceof Error ? error.message : "unknown error"}`).catch(() => undefined);
+    });
+    return "replied";
+  }
   if (text === "pending") {
     if ((await sendPending(userId, message.chat.id, bot)) === 0) await bot.send(message.chat.id, "Nothing pending.");
     return "replied";
@@ -197,11 +329,8 @@ export async function handleUpdate(userId: string, ownerId: number, body: unknow
     const money = await moneyFor(tx, userId);
     if (text === "accounts") return accountsText(tx, userId, money);
     if (text === "this week") return weekText(tx, userId, today, money);
-    if (text === "/scan") {
-      await requestScan(tx, userId);
-      return "Scan requested. The script picks it up within 15 minutes, and I will message you the counts.";
-    }
-    return "Use the buttons below: Accounts, Pending or This week.";
+    await requestScan(tx, userId);
+    return "Scan requested. The script picks it up within 15 minutes, and I will message you the counts.";
   });
   await bot.send(message.chat.id, reply);
   return "replied";

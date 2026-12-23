@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { type AnyPgColumn, bigint, boolean, check, date, index, integer, pgPolicy, pgTable, smallint, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { type AnyPgColumn, bigint, boolean, check, date, index, integer, jsonb, pgPolicy, pgTable, smallint, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 
 // The user withUser() put in the transaction's claims. Every table's policy compares user_id to this.
 export const currentUserId = sql`(current_setting('request.jwt.claims', true)::json->>'sub')::uuid`;
@@ -332,6 +332,25 @@ export const telegramUpdates = pgTable(
     at: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [ownRows(t.userId)],
+).enableRLS();
+
+/** A card the typed bot path shows and waits on: nothing is written until Confirm. lib/bot-draft.ts checks the payload when it is read. */
+export const botDrafts = pgTable(
+  "bot_drafts",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull(),
+    kind: text({ enum: ["log", "edit", "remove", "pending"] }).notNull(),
+    payload: jsonb().notNull(),
+    status: text({ enum: ["open", "done", "cancelled"] }).notNull().default("open"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("bot_drafts_user_status").on(t.userId, t.status, t.createdAt),
+    check("bot_drafts_kind", sql`${t.kind} in ('log', 'edit', 'remove', 'pending')`),
+    check("bot_drafts_status", sql`${t.status} in ('open', 'done', 'cancelled')`),
+    ownRows(t.userId),
+  ],
 ).enableRLS();
 
 export type IngestRun = typeof ingestRuns.$inferSelect;

@@ -449,13 +449,14 @@ Status: done
 - [x] `pnpm lint`, `pnpm test` (DB tests 3 times) and `pnpm build` pass
 
 ## T-54: Bot: type to log, edit and ask
-Status: todo
-- [ ] Typing "ate 500 mcdo" shows a card (amount, type, category, What, today, last-used account) with Confirm, Change account, Edit and Cancel; nothing is saved until Confirm
-- [ ] Editing or removing by typing ("change the mcdo to 450") shows before and after on a card first
-- [ ] "How much on food this week?" is answered with numbers from SQL, equal to the app's page
-- [ ] The model can only call the app's existing save actions; a test shows a write without Confirm is refused
-- [ ] Each call writes an `ai_usage` row; replies have a maximum length and there is a daily call limit
-- [ ] `pnpm lint`, `pnpm test` and `pnpm build` pass
+Status: done
+- [x] Typing "ate 500 mcdo" shows a card (amount, type, category, What, today, last-used account) with Confirm, Change account, Edit and Cancel; nothing is saved until Confirm
+- [x] Editing or removing by typing ("change the mcdo to 450") shows before and after on a card first
+- [x] "How much on food this week?" is answered with numbers from SQL, equal to the app's page
+- [x] The model can only call the app's existing save actions; a test shows a write without Confirm is refused
+- [x] Each call writes an `ai_usage` row; replies have a maximum length and there is a daily call limit
+- [x] Editing a pending row by typing ("make the pending ₱500 a transfer to GCash") shows a card with before and after; Confirm saves it through the same `writeEntry` (type, account, date, note); nothing is saved without Confirm
+- [x] `pnpm lint`, `pnpm test` and `pnpm build` pass
 
 ## T-55: Bot: cost and analysis
 Status: todo

@@ -95,3 +95,4 @@ One line per file, newest last: `- [Title](path) — one-line hook`
 - [T-53](tasks/T-53.md) — Telegram bot, nightly buttons, undo and alerts: pending cards with category buttons that save through the app's own save (moved to `lib/entries.ts`), Undo, `/scan`, and a notify route the Google script calls nightly for pending rows, scan failures and the net worth check
 - [T-52](tasks/T-52.md) — Telegram bot, reach and menu: a webhook route that answers only the owner's Telegram id, dedupes update ids, and replies to three menu buttons (Accounts, Pending, This week) from the database
 - [Give the owner one exact step at a time](lessons/2026-12-23-steps-for-the-owner.md) — where, what to type, what they should see; no extra commands or options
+- [T-54](tasks/T-54.md) — Telegram bot, type to log, edit and ask: the model only proposes a draft card, Confirm writes through writeEntry; new bot_drafts table, daily call limit
