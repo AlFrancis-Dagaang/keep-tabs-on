@@ -1,14 +1,12 @@
 "use server";
 
-import { and, eq, or } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
-import { accounts, transactions } from "@/db/schema";
 import { getUserId } from "@/lib/auth/server";
 import { parseIcon } from "@/lib/account-icons";
-import { loadBalances } from "@/lib/balances";
 import { withUser } from "@/lib/db";
-import { parseMoney, startingForBalance } from "@/lib/money";
+import { removeAccount, writeAccount } from "@/lib/manage";
+import { parseMoney } from "@/lib/money";
 
 export type FormState = {
   ok?: boolean;
@@ -47,15 +45,7 @@ export async function saveAccount(_: FormState, formData: FormData): Promise<For
   const { id, name, sender, balance } = parsed.data;
   const includeInNetWorth = values.include;
   const icon = parseIcon(values.icon); // an unknown value is dropped, never stored
-  await withUser(userId, async (tx) => {
-    if (!id) return tx.insert(accounts).values({ userId, name, startingBalance: balance, includeInNetWorth, icon, sender });
-    const { accounts: rows, entries } = await loadBalances(tx, userId, { lock: true });
-    const account = rows.find((row) => row.id === id);
-    if (account) {
-      await tx.update(accounts).set({ name, sender, startingBalance: startingForBalance(account, entries, balance), includeInNetWorth, icon })
-        .where(and(eq(accounts.id, id), eq(accounts.userId, userId)));
-    }
-  });
+  await withUser(userId, (tx) => writeAccount(tx, userId, id, { name, sender, balance, includeInNetWorth, icon }));
   refresh();
   return { ok: true };
 }
@@ -64,12 +54,7 @@ export async function saveAccount(_: FormState, formData: FormData): Promise<For
 export async function deleteAccount(formData: FormData): Promise<{ error?: string }> {
   const userId = await getUserId();
   const id = z.uuid().parse(formData.get("id"));
-  const error = await withUser(userId, async (tx) => {
-    const [used] = await tx.select({ id: transactions.id }).from(transactions)
-      .where(and(eq(transactions.userId, userId), or(eq(transactions.accountId, id), eq(transactions.toAccountId, id)))).limit(1);
-    if (used) return "Remove its entries in Activity first.";
-    await tx.delete(accounts).where(and(eq(accounts.id, id), eq(accounts.userId, userId)));
-  });
+  const error = await withUser(userId, (tx) => removeAccount(tx, userId, id));
   if (error) return { error };
   refresh();
   return {};

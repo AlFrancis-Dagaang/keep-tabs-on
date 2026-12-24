@@ -1,15 +1,15 @@
 "use server";
 
-import { and, eq, sum } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import type { Paid } from "@/components/finished-screen";
-import { debts, transactions } from "@/db/schema";
+import { debts } from "@/db/schema";
 import { getUserId } from "@/lib/auth/server";
-import { loadBalances } from "@/lib/balances";
-import { type Tx, withUser } from "@/lib/db";
+import { withUser } from "@/lib/db";
 import { savePhoto } from "@/lib/photo";
-import { formatDate, parseMoney, progressBlocks } from "@/lib/money";
+import { parseMoney } from "@/lib/money";
+import { paidPayments, payDebt as pay } from "@/lib/pay";
 import { ownAccountId } from "@/lib/set-aside";
 import { getMoney } from "@/lib/settings";
 
@@ -59,12 +59,6 @@ function fieldErrors(error: z.ZodError): FormState["errors"] {
   return Object.fromEntries(Object.entries(z.flattenError(error).fieldErrors).map(([field, messages]) => [field, (messages as string[])?.[0]]));
 }
 
-/** What's been paid (or received) through Keep tabs on, not counting what came before tracking. */
-async function paidPayments(tx: Tx, debtId: string) {
-  const [row] = await tx.select({ paid: sum(transactions.amount).mapWith(Number) }).from(transactions).where(eq(transactions.debtId, debtId));
-  return row?.paid ?? 0;
-}
-
 /** Creates a debt, or edits one. The total can't drop below what's already paid, and the direction is fixed once it has payments. */
 export async function saveDebt(_: FormState, formData: FormData): Promise<FormState> {
   const userId = await getUserId();
@@ -109,40 +103,7 @@ export async function payDebt(_: FormState, formData: FormData): Promise<FormSta
   const parsed = payInput.safeParse(values);
   if (!parsed.success) return { values, errors: fieldErrors(parsed.error) };
 
-  const payment = parsed.data;
-  let paymentId: string;
-  const result = await withUser(userId, async (tx): Promise<FormState> => {
-    const { accounts, balance } = await loadBalances(tx, userId, { lock: true });
-    const [debt] = await tx.select().from(debts).where(and(eq(debts.id, payment.debtId), eq(debts.userId, userId))).for("update");
-    if (!debt) return { errors: { amount: "This debt is gone. Close and refresh." } };
-    // FKs skip RLS, so only an account found among the user's own rows gets saved.
-    const from = accounts.find((account) => account.id === payment.accountId);
-    if (!from) return { errors: { accountId: "Pick an account." } };
-    const left = debt.total - debt.paidBefore - (await paidPayments(tx, debt.id));
-    const receiving = debt.direction === "owed";
-    if (payment.amount > left) return { errors: { amount: `Only ${money(left)} left to ${receiving ? "receive" : "pay"}.` } };
-    if (!receiving && balance(from.id)! < payment.amount) return { errors: { amount: `Only ${money(balance(from.id)!)} in ${from.name}.` } };
-
-    [{ id: paymentId }] = await tx.insert(transactions).values({
-      userId, type: receiving ? "income" : "expense", amount: payment.amount, date: payment.date, accountId: from.id, debtId: debt.id, payee: debt.name, paidTo: payment.paidTo, note: payment.note,
-    }).returning({ id: transactions.id });
-    const completed = payment.amount === left;
-    const paidNow = debt.total - left + payment.amount;
-    const verb = receiving ? "received" : "paid";
-    const saved: Paid = {
-      headline: receiving ? "Received" : completed ? "Paid off" : "Paid",
-      amount: `${receiving ? "+" : "−"}${money(payment.amount)}`,
-      chip: `${debt.name} · ${receiving ? "to" : "from"} ${from.name} · ${formatDate(payment.date)}`,
-      figures: [
-        completed
-          ? { label: "Debt", value: receiving ? "Collected in full" : "Paid off", sub: `${money(debt.total)} of ${money(debt.total)} ${verb}` }
-          : { label: `Left to ${receiving ? "receive" : "pay"}`, value: money(debt.total - paidNow), sub: `${money(paidNow)} of ${money(debt.total)} ${verb}` },
-        { label: `${from.name} now`, value: money(balance(from.id)! + (receiving ? payment.amount : -payment.amount)) },
-      ],
-      blocks: progressBlocks(paidNow, debt.total), win: completed, href: `/debts/${debt.id}`, view: `View ${debt.name}`,
-    };
-    return { ok: true, completed, saved };
-  });
+  const { paymentId, ...result } = await withUser(userId, (tx) => pay(tx, userId, money, parsed.data));
   if (!result.ok) return { values, ...result };
   // The payment is saved; a failed photo must not undo it, so its error rides on the finished screen.
   const { error } = await savePhoto(userId, paymentId!, formData);

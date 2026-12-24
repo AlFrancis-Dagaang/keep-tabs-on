@@ -1,15 +1,15 @@
 "use server";
 
-import { and, count, eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import type { Paid } from "@/components/finished-screen";
-import { installments, transactions } from "@/db/schema";
+import { installments } from "@/db/schema";
 import { getUserId } from "@/lib/auth/server";
-import { loadBalances } from "@/lib/balances";
-import { type Tx, withUser } from "@/lib/db";
+import { withUser } from "@/lib/db";
 import { savePhoto } from "@/lib/photo";
-import { formatDate, nextDueDate, parseMoney, progressBlocks } from "@/lib/money";
+import { parseMoney } from "@/lib/money";
+import { payInstallment as pay, recordedPayments } from "@/lib/pay";
 import { ownAccountId } from "@/lib/set-aside";
 import { getMoney } from "@/lib/settings";
 
@@ -52,12 +52,6 @@ function read<F extends Field>(formData: FormData, names: readonly F[]) {
 
 function fieldErrors(error: z.ZodError): FormState["errors"] {
   return Object.fromEntries(Object.entries(z.flattenError(error).fieldErrors).map(([field, messages]) => [field, (messages as string[])?.[0]]));
-}
-
-/** Payments recorded through Keep tabs on, not counting the months paid before tracking. */
-async function recordedPayments(tx: Tx, installmentId: string) {
-  const [row] = await tx.select({ n: count() }).from(transactions).where(eq(transactions.installmentId, installmentId));
-  return row?.n ?? 0;
 }
 
 /** Creates an installment, or edits one. The picked date's day becomes the day monthly rolls land on. */
@@ -104,46 +98,7 @@ export async function payInstallment(_: FormState, formData: FormData): Promise<
   const parsed = payInput.safeParse(values);
   if (!parsed.success) return { values, errors: fieldErrors(parsed.error) };
 
-  const payment = parsed.data;
-  let paymentId: string;
-  const result = await withUser(userId, async (tx): Promise<FormState> => {
-    const { accounts: owned, balance } = await loadBalances(tx, userId, { lock: true });
-    const [installment] = await tx.select().from(installments)
-      .where(and(eq(installments.id, payment.installmentId), eq(installments.userId, userId))).for("update");
-    if (!installment) return { errors: { installmentId: "This installment is gone. Close and refresh." } };
-    const paid = installment.paidBefore + (await recordedPayments(tx, installment.id));
-    if (paid >= installment.months) return { errors: { installmentId: "Already paid in full." } };
-    // FKs skip RLS, so only an account found among the user's own rows gets saved.
-    const from = owned.find((account) => account.id === payment.accountId);
-    if (!from) return { errors: { accountId: "Pick an account." } };
-    if (balance(from.id)! < installment.monthlyAmount) {
-      return { errors: { installmentId: `Only ${money(balance(from.id)!)} in ${from.name}.` } };
-    }
-    [{ id: paymentId }] = await tx.insert(transactions).values({
-      userId, type: "expense", amount: installment.monthlyAmount, date: payment.date, accountId: from.id,
-      installmentId: installment.id, payee: installment.name, paidTo: payment.paidTo, note: payment.note,
-    }).returning({ id: transactions.id });
-    const next = nextDueDate(installment.nextDueDate, "monthly", installment.dueDay);
-    const finished = paid + 1 >= installment.months;
-    if (!finished) {
-      await tx.update(installments).set({ nextDueDate: next })
-        .where(eq(installments.id, installment.id));
-    }
-    const done = paid + 1;
-    const saved: Paid = {
-      headline: finished ? "Paid off" : "Paid",
-      amount: `−${money(installment.monthlyAmount)}`,
-      chip: `${installment.name} · from ${from.name} · ${formatDate(payment.date)}`,
-      figures: [
-        finished
-          ? { label: "Installment", value: "Paid off", sub: `${installment.months} of ${installment.months} payments done` }
-          : { label: "Left", value: money((installment.months - done) * installment.monthlyAmount), sub: `${done} of ${installment.months} payments done · next ${formatDate(next)}` },
-        { label: `${from.name} now`, value: money(balance(from.id)! - installment.monthlyAmount) },
-      ],
-      blocks: progressBlocks(done, installment.months), win: finished, href: `/installments/${installment.id}`, view: `View ${installment.name}`,
-    };
-    return { ok: true, saved };
-  });
+  const { paymentId, ...result } = await withUser(userId, (tx) => pay(tx, userId, money, parsed.data));
   if (!result.ok) return { values, ...result };
   // The payment is saved; a failed photo must not undo it, so its error rides on the finished screen.
   const { error } = await savePhoto(userId, paymentId!, formData);

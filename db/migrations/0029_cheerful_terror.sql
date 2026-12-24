@@ -1,0 +1,2 @@
+ALTER TABLE "bot_drafts" DROP CONSTRAINT "bot_drafts_kind";--> statement-breakpoint
+ALTER TABLE "bot_drafts" ADD CONSTRAINT "bot_drafts_kind" CHECK ("bot_drafts"."kind" in ('log', 'edit', 'remove', 'pending', 'pay', 'fund', 'limit', 'account-add', 'account-edit', 'account-remove'));

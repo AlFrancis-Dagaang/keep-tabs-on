@@ -1,15 +1,15 @@
 "use server";
 
-import { and, eq, gt, sql, sum } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import type { Paid } from "@/components/finished-screen";
-import { bills, transactions } from "@/db/schema";
+import { bills } from "@/db/schema";
 import { getUserId } from "@/lib/auth/server";
-import { loadBalances } from "@/lib/balances";
-import { type Tx, withUser } from "@/lib/db";
+import { withUser } from "@/lib/db";
 import { savePhoto } from "@/lib/photo";
-import { formatDate, nextDueDate, parseMoney, progressBlocks } from "@/lib/money";
+import { parseMoney } from "@/lib/money";
+import { paidThisCycle, payBill as pay } from "@/lib/pay";
 import { ownAccountId } from "@/lib/set-aside";
 import { getMoney } from "@/lib/settings";
 
@@ -52,15 +52,6 @@ function read<F extends Field>(formData: FormData, fields: readonly F[]) {
 
 function fieldErrors(error: z.ZodError): FormState["errors"] {
   return Object.fromEntries(Object.entries(z.flattenError(error).fieldErrors).map(([field, messages]) => [field, (messages as string[])?.[0]]));
-}
-
-/** What's been paid toward the bill since its current cycle started. */
-async function paidThisCycle(tx: Tx, billId: string) {
-  // Compared in SQL: a JS Date drops cycle_start's microseconds, which would count the payment that closed the last cycle.
-  const [row] = await tx.select({ paid: sum(transactions.amount).mapWith(Number) }).from(transactions)
-    .innerJoin(bills, eq(transactions.billId, bills.id))
-    .where(and(eq(bills.id, billId), gt(transactions.createdAt, bills.cycleStart)));
-  return row?.paid ?? 0;
 }
 
 /** Creates a bill, or edits one. The picked date's day becomes the day monthly rolls land on. */
@@ -109,47 +100,7 @@ export async function payBill(_: FormState, formData: FormData): Promise<FormSta
   const parsed = payInput.safeParse(values);
   if (!parsed.success) return { values, errors: fieldErrors(parsed.error) };
 
-  const payment = parsed.data;
-  let paymentId: string;
-  const result = await withUser(userId, async (tx): Promise<FormState> => {
-    const { accounts, balance } = await loadBalances(tx, userId, { lock: true });
-    const [bill] = await tx.select().from(bills).where(and(eq(bills.id, payment.billId), eq(bills.userId, userId))).for("update");
-    if (!bill) return { errors: { amount: "This bill is gone. Close and refresh." } };
-    // FKs skip RLS, so only an account found among the user's own rows gets saved.
-    const from = accounts.find((account) => account.id === payment.accountId);
-    if (!from) return { errors: { accountId: "Pick an account." } };
-    const left = bill.amount - (await paidThisCycle(tx, bill.id));
-    if (payment.amount > left) return { errors: { amount: `Only ${money(left)} left this cycle.` } };
-    if (balance(from.id)! < payment.amount) return { errors: { amount: `Only ${money(balance(from.id)!)} in ${from.name}.` } };
-
-    const completed = payment.amount === left;
-    [{ id: paymentId }] = await tx.insert(transactions).values({
-      userId, type: "expense", amount: payment.amount, date: payment.date, accountId: from.id, billId: bill.id, payee: bill.name, paidTo: payment.paidTo, note: payment.note,
-      // The cycle it closes: kept in SQL (a JS Date drops microseconds) so removing this payment can reopen that cycle.
-      rolledCycleStart: completed ? sql`(select cycle_start from bills where id = ${bill.id})` : null,
-    }).returning({ id: transactions.id });
-    const next = nextDueDate(bill.nextDueDate, bill.repeat, bill.dueDay);
-    if (completed) {
-      // now() is the transaction's start, the same as this payment's created_at, so it counts toward the cycle it closed.
-      await tx.update(bills).set({ nextDueDate: next, cycleStart: sql`now()` })
-        .where(eq(bills.id, bill.id));
-    }
-    const paidNow = bill.amount - left + payment.amount;
-    const account = { label: `${from.name} now`, value: money(balance(from.id)! - payment.amount) };
-    const saved: Paid = {
-      headline: completed ? "Paid in full" : "Paid",
-      amount: `−${money(payment.amount)}`,
-      chip: `${bill.name} · from ${from.name} · ${formatDate(payment.date)}`,
-      figures: [
-        completed
-          ? { label: "This cycle", value: "Complete", sub: `${money(bill.amount)} of ${money(bill.amount)} · next due ${formatDate(next)}` }
-          : { label: "Left this cycle", value: money(bill.amount - paidNow), sub: `${money(paidNow)} of ${money(bill.amount)} paid · due ${formatDate(bill.nextDueDate)}` },
-        account,
-      ],
-      blocks: progressBlocks(paidNow, bill.amount), win: completed, href: `/bills/${bill.id}`, view: `View ${bill.name}`,
-    };
-    return { ok: true, completed, saved };
-  });
+  const { paymentId, ...result } = await withUser(userId, (tx) => pay(tx, userId, money, parsed.data));
   if (!result.ok) return { values, ...result };
   // The payment is saved; a failed photo must not undo it, so its error rides on the finished screen.
   const { error } = await savePhoto(userId, paymentId!, formData);

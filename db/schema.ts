@@ -340,14 +340,14 @@ export const botDrafts = pgTable(
   {
     id: uuid().primaryKey().defaultRandom(),
     userId: uuid("user_id").notNull(),
-    kind: text({ enum: ["log", "edit", "remove", "pending"] }).notNull(),
+    kind: text({ enum: ["log", "edit", "remove", "pending", "pay", "fund", "limit", "account-add", "account-edit", "account-remove"] }).notNull(),
     payload: jsonb().notNull(),
     status: text({ enum: ["open", "done", "cancelled"] }).notNull().default("open"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     index("bot_drafts_user_status").on(t.userId, t.status, t.createdAt),
-    check("bot_drafts_kind", sql`${t.kind} in ('log', 'edit', 'remove', 'pending')`),
+    check("bot_drafts_kind", sql`${t.kind} in ('log', 'edit', 'remove', 'pending', 'pay', 'fund', 'limit', 'account-add', 'account-edit', 'account-remove')`),
     check("bot_drafts_status", sql`${t.status} in ('open', 'done', 'cancelled')`),
     ownRows(t.userId),
   ],

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Intent } from "@/lib/bot-intent";
+import type { Saved } from "@/lib/entries";
 import { formatDate, parseMoney } from "@/lib/money";
 
 const id = z.uuid();
@@ -25,11 +26,16 @@ export const payload = z.discriminatedUnion("kind", [
 ]);
 export type Payload = z.infer<typeof payload>;
 
-type Named = { id: string; name: string };
+export type Named = { id: string; name: string };
+/** What a bill, debt, installment or goal is to the bot: `due` is what a payment would be now (a bill's left this cycle, a debt's left, an installment's month), `heldIn` the account holding most of its set-aside money. */
+export type Item = { kind: "bill" | "debt" | "installment" | "goal"; id: string; name: string; due: number; receiving: boolean; heldIn: string | undefined };
 export type Context = {
   today: string;
   money: (centavos: number) => string;
-  accounts: Named[];
+  accounts: (Named & Partial<{ balance: number; includeInNetWorth: boolean; sender: string | null; icon: string | null }>)[];
+  items: Item[];
+  limits: Record<string, number | null>; // the limit in force this month, by category id
+  removing: { draftId: string; accountId: string; name: string } | undefined; // the open "remove this account" card, which waits for its name to be typed
   categories: (Named & { kind: "spending" | "income" })[];
   pending: { id: string; accountId: string; amount: number; direction: "in" | "out"; date: string; note: string; label: string }[];
   entries: (Fields & { id: string })[];
@@ -47,7 +53,7 @@ const tidy = (value: string | null, max: number) => value?.replace(/\s+/g, " ").
 const isoDate = (value: string | null) => !!value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
 
 /** The one item a name points at: an exact match, else the only item that contains it or is contained in it. */
-function pick<T extends Named>(list: T[], text: string | null): T | "none" | "many" | undefined {
+export function pick<T extends Named>(list: T[], text: string | null): T | "none" | "many" | undefined {
   const wanted = text?.trim().toLowerCase();
   if (!wanted) return undefined;
   const exact = list.filter((item) => item.name.toLowerCase() === wanted);
@@ -55,7 +61,7 @@ function pick<T extends Named>(list: T[], text: string | null): T | "none" | "ma
   return near.length === 1 ? near[0] : near.length ? "many" : "none";
 }
 
-const nameOf = (list: Named[], id: string | null) => list.find((item) => item.id === id)?.name ?? "?";
+export const nameOf = (list: Named[], id: string | null) => list.find((item) => item.id === id)?.name ?? "?";
 
 /** The entry as lines, for a new card. */
 function block(f: Fields, ctx: Context): string {
@@ -113,6 +119,9 @@ function change(base: Fields, i: Intent, ctx: Context, keepAmount: boolean): { f
   }
   return { fields: next };
 }
+
+/** What a saved entry says in the chat: the amount and category, the chip, and each account's new balance. */
+export const savedText = (saved: Saved) => [`Saved ${saved.amount}${saved.category ? ` · ${saved.category}` : ""}`, saved.chip, ...saved.balances.map((account) => `${account.name} now ${account.now}`)].join("\n");
 
 const numbered = (lines: string[]) => lines.map((line, index) => `${index + 1}. ${line}`).join("\n");
 

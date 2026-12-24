@@ -1,11 +1,10 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
-import { budgetMonths, categories } from "@/db/schema";
 import { getUserId } from "@/lib/auth/server";
 import { withUser } from "@/lib/db";
+import { setLimit } from "@/lib/manage";
 import { manilaMonth, parseMoney } from "@/lib/money";
 
 export type FormState = {
@@ -33,14 +32,7 @@ export async function saveLimit(_: FormState, formData: FormData): Promise<FormS
 
   const { categoryId, budget } = parsed.data;
   const month = manilaMonth(new Date());
-  const missing = await withUser(userId, async (tx) => {
-    // FKs skip RLS, so only a spending category found among the user's own rows gets a limit.
-    const [category] = await tx.select({ id: categories.id }).from(categories)
-      .where(and(eq(categories.id, categoryId), eq(categories.userId, userId), eq(categories.kind, "spending")));
-    if (!category) return true;
-    await tx.insert(budgetMonths).values({ userId, categoryId, month, budget })
-      .onConflictDoUpdate({ target: [budgetMonths.userId, budgetMonths.categoryId, budgetMonths.month], set: { budget } });
-  });
+  const missing = !(await withUser(userId, (tx) => setLimit(tx, userId, categoryId, budget, month)));
   if (missing) return { values, errors: { budget: "This category is gone. Close and refresh." } };
   refresh();
   return { ok: true };

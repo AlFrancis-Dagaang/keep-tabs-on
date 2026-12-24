@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { MockLanguageModelV4 } from "ai/test";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { accounts, aiUsage, botDrafts, categories, pendingImports, settings, telegramUpdates, transactions } from "../db/schema";
+import { accounts, aiUsage, bills, botDrafts, budgetMonths, categories, debts, goals, installments, pendingImports, settings, telegramUpdates, transactions } from "../db/schema";
 import { analysisCalls } from "./bot-analysis";
 import { dailyCalls, type Intent, maxInput, maxReply } from "./bot-intent";
 import { withUser } from "./db";
@@ -21,7 +21,7 @@ const tap = (id: number, data: string, from = OWNER) => ({ update_id: id, callba
 // A model that answers with one intent, and remembers the prompts it was given.
 function says(fields: Partial<Intent>) {
   const prompts: string[] = [];
-  const answer: Intent = { action: "unknown", amount: null, type: null, what: null, category: null, account: null, toAccount: null, date: null, note: null, target: null, measure: null, period: null, ...fields };
+  const answer: Intent = { action: "unknown", amount: null, type: null, what: null, category: null, account: null, toAccount: null, date: null, note: null, target: null, measure: null, period: null, item: null, balance: null, include: null, ...fields };
   const model = new MockLanguageModelV4({
     doGenerate: async ({ prompt }) => {
       prompts.push(JSON.stringify(prompt));
@@ -71,6 +71,7 @@ describe.skipIf(!process.env.DATABASE_URL)("Telegram bot", () => {
       await tx.delete(botDrafts).where(eq(botDrafts.userId, userId));
       await tx.delete(aiUsage).where(eq(aiUsage.userId, userId));
       await tx.delete(transactions).where(eq(transactions.userId, userId));
+      for (const table of [bills, debts, installments, goals, budgetMonths]) await tx.delete(table).where(eq(table.userId, userId));
       await tx.delete(categories).where(eq(categories.userId, userId));
       await tx.delete(accounts).where(eq(accounts.userId, userId)); // cascades to its pending rows
       await tx.delete(settings).where(eq(settings.userId, userId));
@@ -479,8 +480,222 @@ describe.skipIf(!process.env.DATABASE_URL)("Telegram bot", () => {
       }
     });
 
+    describe("pay and manage", () => {
+      const bill = (user: string) => withUser(user, async (tx) => (await tx.insert(bills).values({ userId: user, name: "Meralco", amount: 30_000, nextDueDate: "2026-12-25", dueDay: 25, repeat: "monthly" }).returning())[0]);
+      const account = (user: string, name: string, fields: Partial<typeof accounts.$inferInsert> = {}) => withUser(user, async (tx) => (await tx.insert(accounts).values({ userId: user, name, startingBalance: 100_000, ...fields }).returning())[0]);
+      const billRow = (user: string, id: string) => withUser(user, async (tx) => (await tx.select().from(bills).where(eq(bills.id, id)))[0]);
+      const names = ["Confirm", "Change account", "Cancel"];
+
+      it("pays a bill from a card, then takes it back with Undo and reopens the cycle", async () => {
+        const user = randomUUID();
+        await setup(user);
+        const { sent, edits, bot } = fakeBot();
+        try {
+          const meralco = await bill(user);
+          const before = (await entries(user)).length;
+          await type(user, "pay Meralco", bot, { action: "pay", item: "Meralco" });
+          expect(sent[0].text).toMatch(new RegExp(`^Pay bill Meralco ${money(30_000)}\nFrom: Bot test\nDate: `));
+          expect(buttons(sent[0].markup).map((button) => button.text)).toEqual(names);
+          expect(await entries(user)).toHaveLength(before);
+          await press(user, data(sent[0].markup, "Confirm"), bot);
+          expect(edits[0].text).toContain("Paid in full");
+          expect(edits[0].text).not.toContain("Recorded.");
+          expect(await entries(user)).toEqual(expect.arrayContaining([expect.objectContaining({ billId: meralco.id, amount: 30_000, type: "expense" })]));
+          expect((await billRow(user, meralco.id)).nextDueDate).toBe("2027-01-25");
+          await press(user, data(edits[0].markup, "Undo"), bot);
+          expect(edits[1].text).toBe("Undone.");
+          expect(await entries(user)).toHaveLength(before);
+          expect((await billRow(user, meralco.id)).nextDueDate).toBe("2026-12-25");
+          await press(user, data(edits[0].markup, "Undo"), bot);
+          expect(edits[2].text).toBe("Already handled.");
+        } finally {
+          await cleanup(user);
+        }
+      });
+
+      it("suggests the account holding the bill's set-aside and warns when another is picked", async () => {
+        const user = randomUUID();
+        const main = await setup(user);
+        const gcash = await account(user, "GCash", { startingBalance: 0 });
+        const { sent, edits, bot } = fakeBot();
+        try {
+          const meralco = await bill(user);
+          await withUser(user, (tx) => tx.insert(transactions).values({ userId: user, type: "transfer", amount: 30_000, date: "2026-12-22", accountId: main.id, toAccountId: gcash.id, setAsideBillId: meralco.id }));
+          await type(user, "pay Meralco", bot, { action: "pay", item: "Meralco" });
+          expect(sent[0].text).toContain("From: GCash");
+          expect(sent[0].text).toContain("Set aside in: GCash");
+          expect(sent[0].text).not.toContain("is set aside in");
+          await press(user, data(sent[0].markup, "Change account"), bot);
+          await press(user, data(edits[0].markup, "Bot test"), bot);
+          expect(edits[1].text).toContain("From: Bot test");
+          expect(edits[1].text).toContain("The money for Meralco is set aside in GCash, not Bot test.");
+        } finally {
+          await cleanup(user);
+        }
+      });
+
+      it("says a payment from a not-in-net-worth account is recorded but not counted as spent", async () => {
+        const user = randomUUID();
+        await setup(user);
+        const wallet = await account(user, "Wallet", { includeInNetWorth: false });
+        const { sent, edits, bot } = fakeBot();
+        try {
+          await bill(user);
+          await type(user, "pay Meralco from Wallet", bot, { action: "pay", item: "Meralco", account: "Wallet" });
+          await press(user, data(sent[0].markup, "Confirm"), bot);
+          expect(edits[0].text).toMatch(/^Recorded\. Not counted as spent, it was counted when set aside\nPaid in full/);
+          expect(await entries(user)).toEqual(expect.arrayContaining([expect.objectContaining({ accountId: wallet.id, amount: 30_000 })]));
+        } finally {
+          await cleanup(user);
+        }
+      });
+
+      it("pays an installment's month and receives on a debt owed to the owner, each from a card", async () => {
+        const user = randomUUID();
+        await setup(user);
+        const { sent, edits, bot } = fakeBot();
+        try {
+          await withUser(user, (tx) => tx.insert(installments).values({ userId: user, name: "Phone", monthlyAmount: 4_000, months: 3, dueDay: 25, nextDueDate: "2026-12-25" }));
+          await withUser(user, (tx) => tx.insert(debts).values({ userId: user, name: "Ana", direction: "owed", total: 100_000, deadline: "2027-06-01" }));
+          await type(user, "pay phone 9999", bot, { action: "pay", item: "phone", amount: "9999" });
+          expect(sent[0].text).toContain(`Pay installment Phone ${money(4_000)}`); // the typed amount is ignored
+          await press(user, data(sent[0].markup, "Confirm"), bot);
+          expect(edits[0].text).toContain("Paid");
+          await type(user, "Ana paid me 500", bot, { action: "pay", item: "Ana", amount: "500" });
+          expect(sent[1].text).toContain(`Receive from Ana ${money(50_000)}`);
+          await press(user, data(sent[1].markup, "Confirm"), bot);
+          expect(edits[1].text).toContain("Received");
+          expect(await entries(user)).toEqual(expect.arrayContaining([expect.objectContaining({ amount: 4_000, type: "expense" }), expect.objectContaining({ amount: 50_000, type: "income" })]));
+        } finally {
+          await cleanup(user);
+        }
+      });
+
+      it("refuses a payment over the balance with the app's words, and a forged card of another user's bill", async () => {
+        const user = randomUUID();
+        const other = randomUUID();
+        await setup(user);
+        const poor = await account(user, "Poor", { startingBalance: 1_000 });
+        const { sent, bot } = fakeBot();
+        try {
+          await withUser(other, (tx) => tx.insert(settings).values({ userId: other }));
+          const theirs = await bill(other);
+          await bill(user);
+          const before = (await entries(user)).length;
+          await type(user, "pay Meralco from Poor", bot, { action: "pay", item: "Meralco", account: "Poor" });
+          await press(user, data(sent[0].markup, "Confirm"), bot);
+          expect(sent[1].text).toBe(`Not saved: Only ${money(1_000)} in Poor.`);
+          const [forged] = await withUser(user, (tx) => tx.insert(botDrafts).values({ userId: user, kind: "pay", payload: { kind: "pay", itemKind: "bill", itemId: theirs.id, accountId: poor.id, amount: 100, date: "2026-12-24" } }).returning());
+          await press(user, `y:${Buffer.from(forged.id.replaceAll("-", ""), "hex").toString("base64url")}`, bot);
+          expect(sent[2].text).toBe("Not saved: This bill is gone. Close and refresh.");
+          expect(await entries(user)).toHaveLength(before);
+        } finally {
+          await cleanup(user);
+          await cleanup(other);
+        }
+      });
+
+      it("adds money to a goal as a linked transfer, asks for the account when it has none, and Undo removes it", async () => {
+        const user = randomUUID();
+        await setup(user);
+        await account(user, "GCash", { startingBalance: 0 });
+        const { sent, edits, bot } = fakeBot();
+        try {
+          const [laptop] = await withUser(user, (tx) => tx.insert(goals).values({ userId: user, name: "Laptop", target: 5_000_000, deadline: "2027-06-01" }).returning());
+          await type(user, "add 500 to laptop", bot, { action: "fund", item: "Laptop", amount: "500" });
+          expect(sent[0].text).toContain("Say which account it goes to");
+          const before = (await entries(user)).length;
+          await type(user, "add 500 to laptop from Bot test to GCash", bot, { action: "fund", item: "Laptop", amount: "500", account: "Bot test", toAccount: "GCash" });
+          expect(sent[1].text).toMatch(new RegExp(`^Add money to goal Laptop ${money(50_000)}\nFrom: Bot test\nTo: GCash`));
+          expect(await entries(user)).toHaveLength(before);
+          await press(user, data(sent[1].markup, "Confirm"), bot);
+          expect(edits[0].text).toContain(`Added ${money(50_000)} to Laptop`);
+          expect(await entries(user)).toEqual(expect.arrayContaining([expect.objectContaining({ type: "transfer", amount: 50_000, setAsideGoalId: laptop.id })]));
+          await press(user, data(edits[0].markup, "Undo"), bot);
+          expect(edits[1].text).toBe("Undone.");
+          expect(await entries(user)).toHaveLength(before);
+        } finally {
+          await cleanup(user);
+        }
+      });
+
+      it("sets a budget limit from a card and Undo puts the old one back", async () => {
+        const user = randomUUID();
+        await setup(user);
+        const { sent, edits, bot } = fakeBot();
+        const limit = async () => (await withUser(user, (tx) => tx.select().from(budgetMonths).where(eq(budgetMonths.userId, user)))).map((row) => row.budget);
+        try {
+          await type(user, "set food to 5000", bot, { action: "limit", category: "Food", amount: "5000" });
+          expect(sent[0].text).toBe(`Budget limit for Food, this month\nBefore: none\nAfter: ${money(500_000)}`);
+          expect(buttons(sent[0].markup).map((button) => button.text)).toEqual(["Confirm", "Cancel"]);
+          expect(await limit()).toEqual([]);
+          await press(user, data(sent[0].markup, "Confirm"), bot);
+          expect(edits[0].text).toBe(`Limit set: Food ${money(500_000)}`);
+          expect(await limit()).toEqual([500_000]);
+          await type(user, "set food to 6000", bot, { action: "limit", category: "Food", amount: "6000" });
+          expect(sent[1].text).toContain(`Before: ${money(500_000)}`);
+          await press(user, data(sent[1].markup, "Confirm"), bot);
+          expect(await limit()).toEqual([600_000]);
+          await press(user, data(edits[1].markup, "Undo"), bot);
+          expect(await limit()).toEqual([500_000]);
+          await type(user, "remove the food limit", bot, { action: "limit", category: "Food", amount: "0" });
+          expect(sent[2].text).toContain("After: none");
+        } finally {
+          await cleanup(user);
+        }
+      });
+
+      it("adds and edits an account from cards, and removes one only after its name is typed", async () => {
+        const user = randomUUID();
+        await setup(user);
+        const { sent, bot } = fakeBot();
+        const maya = () => withUser(user, async (tx) => (await tx.select().from(accounts).where(eq(accounts.userId, user))).filter((row) => row.name.startsWith("Maya")));
+        try {
+          await type(user, "add an account Maya with 500", bot, { action: "account-add", item: "Maya", balance: "500" });
+          expect(sent[0].text).toBe(`New account\nMaya · ${money(50_000)}`);
+          expect(await maya()).toEqual([]);
+          await press(user, data(sent[0].markup, "Confirm"), bot);
+          expect(await maya()).toMatchObject([{ name: "Maya", startingBalance: 50_000, includeInNetWorth: true }]);
+          await type(user, "rename Maya to Maya Savings, not in net worth, balance 900", bot, { action: "account-edit", item: "Maya", what: "Maya Savings", balance: "900", include: false });
+          expect(sent[1].text).toBe(`Change this account\nBefore: Maya · ${money(50_000)}\nAfter: Maya Savings · ${money(90_000)} · not in net worth`);
+          expect(await maya()).toMatchObject([{ name: "Maya" }]);
+          await press(user, data(sent[1].markup, "Confirm"), bot);
+          expect(await maya()).toMatchObject([{ name: "Maya Savings", startingBalance: 90_000, includeInNetWorth: false }]);
+          await type(user, "set Maya balance to -5", bot, { action: "account-edit", item: "Maya Savings", balance: "-5" });
+          expect(sent[2].text).toContain("never negative");
+
+          await type(user, "remove Maya Savings", bot, { action: "account-remove", item: "Maya Savings" });
+          expect(sent[3].text).toBe("Remove the account Maya Savings?\nType its name to confirm: Maya Savings");
+          expect(buttons(sent[3].markup).map((button) => button.text)).toEqual(["Cancel"]);
+          await type(user, "maya", bot, { action: "unknown" }); // not the name: it goes to the model, and nothing is removed
+          expect(await maya()).toHaveLength(1);
+          const calls = (await usage(user)).length;
+          await handleUpdate(user, OWNER, message(next++, "maya savings"), bot);
+          expect(sent.at(-1)!.text).toBe("Removed Maya Savings.");
+          expect(await maya()).toEqual([]);
+          expect((await usage(user)).length).toBe(calls); // the typed name cost no model call
+        } finally {
+          await cleanup(user);
+        }
+      });
+
+      it("refuses to remove an account that entries use, and says why", async () => {
+        const user = randomUUID();
+        await setup(user);
+        const { sent, bot } = fakeBot();
+        try {
+          await type(user, "remove Bot test", bot, { action: "account-remove", item: "Bot test" });
+          await handleUpdate(user, OWNER, message(next++, "Bot test"), bot);
+          expect(sent.at(-1)!.text).toBe("Not removed: Remove its entries in Activity first.");
+          expect(await withUser(user, (tx) => tx.select().from(accounts).where(eq(accounts.name, "Bot test")))).toHaveLength(1);
+        } finally {
+          await cleanup(user);
+        }
+      });
+    });
+
     describe("analysis", () => {
-      const analyze: Intent = { action: "analyze", amount: null, type: null, what: null, category: null, account: null, toAccount: null, date: null, note: null, target: null, measure: null, period: null };
+      const analyze: Intent = { action: "analyze", amount: null, type: null, what: null, category: null, account: null, toAccount: null, date: null, note: null, target: null, measure: null, period: null, item: null, balance: null, include: null };
       // A model that answers each call in turn: first the intent, then the analysis text.
       function inTurn(...answers: string[]) {
         const prompts: string[] = [];
@@ -605,5 +820,29 @@ describe("runText", () => {
   it("always reports an error, with the counts when requested", () => {
     expect(runText({ ...run, error: "Gmail 401" })).toBe("Scan failed: Gmail 401");
     expect(runText({ ...run, failedCount: 1, error: "Gmail 401", requested: true })).toBe("Scan failed: Gmail 401\n2 new, 5 already saved, 1 failed");
+  });
+});
+
+// The real model reading pay, goal, limit and account messages against a small set of names. Off by default: it needs AI_GATEWAY_API_KEY and the free tier allows 5 calls a minute.
+describe.skipIf(!process.env.LIVE_MANAGE)("pay and manage messages with the real model", () => {
+  const context = ["Today is 2026-12-24.", "Accounts: BPI, GCash, Cash.", "Expense categories: Food, Transport. Income categories: Salary.", "Bills: Meralco, Water. Debts: Loan, Ana (owed to you). Installments: Phone. Goals: Laptop.", "Pending rows:\nnone", "Recent entries:\nnone", "Open card: none"].join("\n");
+  const cases: [string, Partial<Intent>][] = [
+    ["pay Meralco", { action: "pay", item: "Meralco" }],
+    ["paid the water bill 450 from gcash", { action: "pay", item: "Water", account: "GCash" }],
+    ["pay my phone installment", { action: "pay", item: "Phone" }],
+    ["Ana paid me 500 in cash", { action: "pay", item: "Ana", account: "Cash" }],
+    ["add 1000 to laptop from bpi to gcash", { action: "fund", item: "Laptop", account: "BPI", toAccount: "GCash" }],
+    ["set food budget to 6000", { action: "limit", category: "Food", amount: "6000" }],
+    ["remove the transport limit", { action: "limit", category: "Transport", amount: "0" }],
+    ["add an account called Maya with 500", { action: "account-add", item: "Maya", balance: "500" }],
+    ["rename gcash to GCash Main and take it out of net worth", { action: "account-edit", item: "GCash", what: "GCash Main", include: false }],
+    ["delete the cash account", { action: "account-remove", item: "Cash" }],
+  ];
+  it.each(cases)("reads %s", { timeout: 90_000 }, async (text, expected) => {
+    const { readIntent } = await import("./bot-intent");
+    const { intent } = await readIntent(text, context);
+    console.log(text, "=>", JSON.stringify(intent));
+    expect(intent).toMatchObject(Object.fromEntries(Object.entries(expected).map(([key, value]) => [key, typeof value === "string" ? expect.stringMatching(new RegExp(value, "i")) : value])));
+    await new Promise((resolve) => setTimeout(resolve, 13_000)); // 5 requests a minute on the free tier
   });
 });
