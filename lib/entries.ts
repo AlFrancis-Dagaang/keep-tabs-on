@@ -12,7 +12,7 @@ export type EntryErrors = Partial<Record<"type" | "accountId" | "toAccountId" | 
 
 type Common = { accountId: string; amount: number; date: string; payee: string | null; note: string | null };
 export type EntryInput =
-  | (Common & { type: "income" | "expense"; categoryId: string })
+  | (Common & { type: "income" | "expense"; categoryId: string | null }) // null only for income received from someone
   | (Common & { type: "transfer"; toAccountId: string; toName: string });
 
 /**
@@ -41,6 +41,9 @@ export async function writeEntry(
     if (!from) return { accountId: "Pick an account." };
     if (entry.type === "transfer") {
       if (entry.toAccountId && !accounts.some((account) => account.id === entry.toAccountId)) return { toAccountId: "Pick the account it goes to." };
+    } else if (entry.categoryId === null) {
+      // Money received from someone has no category; anything else needs one.
+      if (entry.type === "expense" || !received) return { categoryId: "Pick a category." };
     } else {
       const [category] = await tx.select({ kind: categories.kind, name: categories.name }).from(categories)
         .where(and(eq(categories.id, entry.categoryId), eq(categories.userId, userId)));

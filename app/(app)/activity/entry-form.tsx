@@ -38,7 +38,7 @@ const phoneSheet = "inset-0 top-0 left-0 flex h-dvh max-h-none w-full max-w-none
 export type Prefill = { pendingId: string; accountId: string; type: Transaction["type"]; amount: number; date: string; note?: string };
 
 const prefillValues = (prefill: Prefill): NonNullable<FormState["values"]> => ({
-  type: prefill.type, accountId: prefill.accountId, toAccountId: "", toName: "", categoryId: "",
+  type: prefill.type, accountId: prefill.accountId, toAccountId: "", toName: "", fromName: "", categoryId: "",
   amount: toInput(prefill.amount), date: prefill.date, payee: "", note: prefill.note ?? "", setAside: "", paidTo: "", received: "",
 });
 
@@ -130,7 +130,7 @@ function Fields({ accounts, categories, today, setAsideItems, entry, prefill, on
   const [saved, action, pending] = useActionState(saveEntry, {});
   // Until a save fails, the form shows the entry being edited; after one, what was typed.
   const state: FormState = { ...saved, values: saved.values ?? (entry && {
-    type: entry.type, accountId: entry.accountId, toAccountId: entry.toAccountId ?? "", toName: entry.toName ?? "", categoryId: entry.categoryId ?? "",
+    type: entry.type, accountId: entry.accountId, toAccountId: entry.toAccountId ?? "", toName: entry.toName ?? "", fromName: "", categoryId: entry.categoryId ?? "",
     amount: toInput(entry.amount), date: entry.date, payee: entry.payee ?? "", note: entry.note ?? "", setAside: linkOf(entry), paidTo: "", received: entry.received ? "1" : "",
   }) ?? (prefill && prefillValues(prefill)) };
   const [type, setType] = useState<Transaction["type"]>(entry?.type ?? prefill?.type ?? "expense");
@@ -139,13 +139,11 @@ function Fields({ accounts, categories, today, setAsideItems, entry, prefill, on
   const [toOther, setToOther] = useState(!!entry?.toName); // a transfer to someone outside your accounts
   const [setAside, setSetAside] = useState((saved.values?.setAside ?? (entry && linkOf(entry))) || "");
   const [fromId, setFromId] = useState(() => state.values?.accountId || (entry ? "" : lastAccount(accounts)));
-  const [toId, setToId] = useState(state.values?.toAccountId ?? "");
-  // "Someone else" as the source is an income: the To account becomes the Account.
+  const [fromOther, setFromOther] = useState(state.values?.accountId === OTHER); // money coming in from someone outside your accounts
   const pickFrom = (value: string) => {
-    if (value !== OTHER) return setFromId(value);
-    setType("income");
-    setReceived(true);
-    setFromId(toId === OTHER ? "" : toId);
+    setFromOther(value === OTHER);
+    setFromId(value === OTHER ? "" : value);
+    if (value === OTHER) setToOther(false);
   };
   useEffect(() => {
     if (!saved.ok) return;
@@ -178,16 +176,21 @@ function Fields({ accounts, categories, today, setAsideItems, entry, prefill, on
           </SelectContent>
         </Select>
       </Field>
-      <AccountSelect label={type === "transfer" ? "From" : "Account"} name="accountId" accounts={accounts} state={state} value={fromId} onChange={pickFrom} someoneElse={type === "transfer" && !entry} />
+      <AccountSelect label={type === "transfer" ? "From" : "Account"} name="accountId" accounts={accounts} state={state} value={fromOther && type === "transfer" ? OTHER : fromId} onChange={pickFrom} someoneElse={type === "transfer" && !entry} />
+      {type === "transfer" && fromOther && (
+        <Field label="Name" name="fromName" state={state}>
+          <Input id="fromName" name="fromName" placeholder="Mom" defaultValue={state.values?.fromName} {...invalid(state, "fromName")} />
+        </Field>
+      )}
       {type === "transfer" ? (
         <>
-          <AccountSelect label="To" name="toAccountId" accounts={accounts} state={state} onChange={setToId} other={{ chosen: toOther, onChange: setToOther, name: state.values?.toName }} />
-          {toOther && (
+          <AccountSelect key={String(fromOther)} label="To" name="toAccountId" accounts={accounts} state={state} other={fromOther ? undefined : { chosen: toOther, onChange: setToOther, name: state.values?.toName }} />
+          {toOther && !fromOther && (
             <Field label="Name" name="toName" state={state}>
               <Input id="toName" name="toName" placeholder="Mom" defaultValue={state.values?.toName} {...invalid(state, "toName")} />
             </Field>
           )}
-          <SetAsideField state={state} items={setAsideItems} value={setAside} onChange={setSetAside} />
+          {!fromOther && <SetAsideField state={state} items={setAsideItems} value={setAside} onChange={setSetAside} />}
         </>
       ) : (
         <>
@@ -312,7 +315,7 @@ function PhoneFields({ accounts, categories, today, setAsideItems, entry, prefil
   const { symbol, money } = useMoney();
   const [saved, action, pending] = useActionState(saveEntry, {});
   const state: FormState = { ...saved, values: saved.values ?? (entry && {
-    type: entry.type, accountId: entry.accountId, toAccountId: entry.toAccountId ?? "", toName: entry.toName ?? "", categoryId: entry.categoryId ?? "",
+    type: entry.type, accountId: entry.accountId, toAccountId: entry.toAccountId ?? "", toName: entry.toName ?? "", fromName: "", categoryId: entry.categoryId ?? "",
     amount: toInput(entry.amount), date: entry.date, payee: entry.payee ?? "", note: entry.note ?? "", setAside: linkOf(entry), paidTo: "", received: entry.received ? "1" : "",
   }) ?? (prefill && prefillValues(prefill)) };
   const [type, setType] = useState<Transaction["type"]>(entry?.type ?? prefill?.type ?? "expense");
@@ -322,14 +325,11 @@ function PhoneFields({ accounts, categories, today, setAsideItems, entry, prefil
   const [items, setItems] = useState<Item[] | null>(entry?.items?.length ? entry.items.map((item) => ({ name: item.name, amount: toInput(item.amount) })) : null); // null: not split
   const [setAside, setSetAside] = useState(entry ? linkOf(entry) : "");
   const [received, setReceived] = useState(entry?.received ?? false);
-  // "Someone else" as the source is an income: the To account becomes the Account.
+  const [fromOther, setFromOther] = useState(state.values?.accountId === OTHER); // money coming in from someone outside your accounts
   const pickFrom = (value: string) => {
+    setFromOther(value === OTHER);
     if (value !== OTHER) return setAccountId(value);
-    setType("income");
-    setReceived(true);
-    setCategoryId("");
-    setAccountId(to === OTHER ? "" : to);
-    setTo("");
+    if (to === OTHER) setTo("");
   };
   const [amountLength, setAmountLength] = useState(state.values?.amount?.length ?? 0);
   useEffect(() => {
@@ -354,7 +354,7 @@ function PhoneFields({ accounts, categories, today, setAsideItems, entry, prefil
       {entry && <input type="hidden" name="id" value={entry.id} />}
       {prefill && <input type="hidden" name="pendingId" value={prefill.pendingId} />}
       <input type="hidden" name="type" value={type} />
-      <input type="hidden" name="accountId" value={accountId} />
+      <input type="hidden" name="accountId" value={transfer && fromOther ? OTHER : accountId} />
       <input type="hidden" name="toAccountId" value={to === OTHER ? "" : to} />
       <input type="hidden" name="categoryId" value={categoryId} />
       <div style={heroBlend} className="grid shrink-0 gap-3 rounded-b-[28px] bg-primary px-4 pt-2 pb-5 text-primary-foreground">
@@ -400,7 +400,7 @@ function PhoneFields({ accounts, categories, today, setAsideItems, entry, prefil
         {transfer ? (
           <div className="grid gap-2">
             <div className="grid grid-cols-[1fr_auto_1fr] items-stretch gap-1">
-              <ChoiceSheet id="accountId" title="From" compact value={accountId} onChange={pickFrom} choices={entry ? accountChoices : [...accountChoices, { value: OTHER, label: "Someone else…", detail: "Saved as received" }]} placeholder="Pick…" invalid={!!state.errors?.accountId} />
+              <ChoiceSheet id="accountId" title="From" compact value={fromOther ? OTHER : accountId} onChange={pickFrom} choices={entry ? accountChoices : [...accountChoices, { value: OTHER, label: "Someone else…", detail: "Saved as received" }]} placeholder="Pick…" invalid={!!state.errors?.accountId} />
               <ArrowRight className="size-4 self-center text-muted-foreground" aria-hidden />
               <ChoiceSheet
                 id="toAccountId"
@@ -408,7 +408,7 @@ function PhoneFields({ accounts, categories, today, setAsideItems, entry, prefil
                 compact
                 value={to}
                 onChange={setTo}
-                choices={[...accountChoices, { value: OTHER, label: "Someone else…", detail: "Not one of your accounts" }]}
+                choices={fromOther ? accountChoices : [...accountChoices, { value: OTHER, label: "Someone else…", detail: "Not one of your accounts" }]}
                 placeholder="Pick…"
                 invalid={!!state.errors?.toAccountId}
               />
@@ -420,12 +420,17 @@ function PhoneFields({ accounts, categories, today, setAsideItems, entry, prefil
             <ChoiceSheet id="accountId" title="Account" value={accountId} onChange={setAccountId} choices={accountChoices} placeholder="Pick an account" invalid={!!state.errors?.accountId} />
           </Field>
         )}
-        {transfer && to === OTHER && (
+        {transfer && fromOther && (
+          <Field label="Name" name="fromName" state={state}>
+            <Input id="fromName" name="fromName" placeholder="Mom" className="h-12" defaultValue={state.values?.fromName} {...invalid(state, "fromName")} />
+          </Field>
+        )}
+        {transfer && !fromOther && to === OTHER && (
           <Field label="Name" name="toName" state={state}>
             <Input id="toName" name="toName" placeholder="Mom" className="h-12" defaultValue={state.values?.toName} {...invalid(state, "toName")} />
           </Field>
         )}
-        {transfer && <SetAsideField state={state} items={setAsideItems} value={setAside} onChange={setSetAside} />}
+        {transfer && !fromOther && <SetAsideField state={state} items={setAsideItems} value={setAside} onChange={setSetAside} />}
         {!transfer && (
           <Field label="Category" name="categoryId" state={state}>
             <ChoiceSheet
@@ -550,7 +555,7 @@ function PaymentFields({ payment, accounts, accountLabel, paidToLabel, amountLoc
   const { symbol } = useMoney();
   const [saved, action, pending] = useActionState(editPayment, {});
   const state: FormState = { ...saved, values: saved.values ?? {
-    type: "", accountId: payment.accountId, toAccountId: "", toName: "", categoryId: "", amount: toInput(payment.amount), date: payment.date, payee: "", note: payment.note ?? "", setAside: "", paidTo: payment.paidTo ?? "", received: "",
+    type: "", accountId: payment.accountId, toAccountId: "", toName: "", fromName: "", categoryId: "", amount: toInput(payment.amount), date: payment.date, payee: "", note: payment.note ?? "", setAside: "", paidTo: payment.paidTo ?? "", received: "",
   } };
   useEffect(() => {
     if (saved.ok && !saved.notice) onSaved(); // with a notice the dialog stays open so it can be read

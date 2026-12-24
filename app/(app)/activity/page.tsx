@@ -53,6 +53,8 @@ function Members({ items, money }: { items: Item[]; money: Money }) {
 const sourceLabel = { gmail: "From email", paste: "From a pasted message" };
 const dash = <span className="text-muted-foreground">—</span>;
 const note = { head: "Note", cell: (row: Row) => <TableCell data-label={row.note ? "Note" : undefined} className="text-muted-foreground">{row.note}</TableCell> };
+// Money received from someone has no category, so its name says who it came from.
+const receivedFrom = (row: Row) => (row.received && row.payee && !row.category ? `Received from ${row.payee}` : null);
 const categoryName = (row: Row) =>
   row.type === "transfer" ? (row.goalId ? "Goal" : "Transfer") : (row.category ?? (row.billId ? "Bill" : row.debtId ? "Debt" : row.installmentId ? "Installment" : "Uncategorized"));
 // The payee (the source, on income) is the row's name and the category sits under it; with no payee the category is the name, as on the phone cards.
@@ -61,7 +63,7 @@ const details = {
   cell: (row: Row, money: Money) => (
     <TableCell data-label="Details">
       <span className={cn("block", !row.payee && categoryName(row) === "Uncategorized" && "text-muted-foreground")}>
-        <Link href={`/activity/${row.id}`} className="hover:underline">{row.payee ?? categoryName(row)}</Link>
+        <Link href={`/activity/${row.id}`} className="hover:underline">{receivedFrom(row) ?? row.payee ?? categoryName(row)}</Link>
         {row.paidTo && <span className="text-muted-foreground"> · To {row.paidTo}</span>}
         {row.photo && <Camera className="ml-2 inline size-4 align-text-bottom text-muted-foreground" role="img" aria-label="Has a photo" />}
       </span>
@@ -245,7 +247,7 @@ async function Activity({ searchParams }: { searchParams: Search }) {
                   {rows.filter((row) => row.date === day).map((row) => {
                     const where = row.type === "transfer" ? `${row.account} → ${row.toAccount ?? row.toName}` : row.account;
                     const sign = { income: "+", expense: "−", transfer: "" }[row.type];
-                    const name = row.type === "transfer" ? (row.goalId ? "Goal" : "Transfer") : (row.payee ?? row.category ?? (row.billId ? "Bill" : row.debtId ? "Debt" : row.installmentId ? "Installment" : "Uncategorized"));
+                    const name = row.type === "transfer" ? (row.goalId ? "Goal" : "Transfer") : (receivedFrom(row) ?? row.payee ?? row.category ?? (row.billId ? "Bill" : row.debtId ? "Debt" : row.installmentId ? "Installment" : "Uncategorized"));
                     return (
                       <IconCard
                         key={row.id}

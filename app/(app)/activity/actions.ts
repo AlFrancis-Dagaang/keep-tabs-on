@@ -7,12 +7,12 @@ import { bills, debts, transactions } from "@/db/schema";
 import { getUserId } from "@/lib/auth/server";
 import { loadBalances } from "@/lib/balances";
 import { withUser } from "@/lib/db";
-import { type Saved, removeEntry, writeEntry } from "@/lib/entries";
+import { type EntryInput, type Saved, removeEntry, writeEntry } from "@/lib/entries";
 import { balancesAfterEdit, isLinked, maxPaymentAmount, parseItems, parseMoney } from "@/lib/money";
 import { deletePhoto, savePhoto } from "@/lib/photo";
 import { getMoney } from "@/lib/settings";
 
-const fields = ["type", "accountId", "toAccountId", "toName", "categoryId", "amount", "date", "payee", "note", "setAside", "paidTo", "received"] as const;
+const fields = ["type", "accountId", "toAccountId", "toName", "fromName", "categoryId", "amount", "date", "payee", "note", "setAside", "paidTo", "received"] as const;
 type Field = (typeof fields)[number];
 
 export type FormState = {
@@ -53,6 +53,15 @@ const entryInput = z.discriminatedUnion("type", [
     .refine((entry) => entry.toAccountId !== entry.accountId, { path: ["toAccountId"], message: "Pick a different account." }),
 ]);
 
+// A transfer from "Someone else…": money received, saved as income marked received, named by who sent it, with no category.
+const receivedInput = z.object({
+  toAccountId: z.uuid("Pick the account it goes to."),
+  fromName: z.string().trim().min(1, "Enter who it is from.").max(60, "Keep the name under 60 characters."),
+  amount,
+  date: common.date,
+  note: common.note,
+});
+
 /** Records an income, expense or transfer (to an account or to a name), or with an id edits one. An expense may carry itemName/itemAmount lists: then its amount is their sum. Refuses when it would take an account below zero. */
 export async function saveEntry(_: FormState, formData: FormData): Promise<FormState> {
   const userId = await getUserId();
@@ -63,21 +72,24 @@ export async function saveEntry(_: FormState, formData: FormData): Promise<FormS
   const names = formData.getAll("itemName").map(String);
   const split = names.length ? parseItems(names, formData.getAll("itemAmount").map(String)) : undefined;
   if (split && "error" in split) return { values, errors: { amount: split.error } };
-  const parsed = entryInput.safeParse(values);
+  const fromSomeone = values.type === "transfer" && values.accountId === "other";
+  const parsed = fromSomeone ? receivedInput.safeParse(values) : entryInput.safeParse(values);
   if (!parsed.success) {
-    const { fieldErrors } = z.flattenError(parsed.error);
-    return { values, errors: Object.fromEntries(Object.entries(fieldErrors).map(([field, messages]) => [field, messages?.[0]])) };
+    const { fieldErrors } = z.flattenError(parsed.error as z.ZodError);
+    return { values, errors: Object.fromEntries(Object.entries(fieldErrors).map(([field, messages]) => [field, (messages as string[] | undefined)?.[0]])) };
   }
-  if (split && parsed.data.type !== "expense") return { values, errors: { type: "Only an expense can be split into items." } };
+  if (split && (fromSomeone || (parsed.data as z.infer<typeof entryInput>).type !== "expense")) return { values, errors: { type: "Only an expense can be split into items." } };
 
   // Set by Confirm on /pending: the entry made from that row.
   const rawPending = String(formData.get("pendingId") ?? "");
   const pendingId = rawPending ? z.uuid().safeParse(rawPending).data : undefined;
   if (rawPending && (!pendingId || id)) return { values, errors: { type: id ? "A pending message can't be added to an edit." : "That message no longer exists." } };
 
-  const { setAside, ...entry } = { setAside: "", ...parsed.data };
+  const { setAside, ...entry }: { setAside: string } & EntryInput = fromSomeone
+    ? (({ toAccountId, fromName, ...rest }) => ({ setAside: "", type: "income" as const, accountId: toAccountId, categoryId: null, payee: fromName, ...rest }))(parsed.data as z.infer<typeof receivedInput>)
+    : { setAside: "", ...(parsed.data as z.infer<typeof entryInput>) };
   if (split) entry.amount = split.total;
-  const { errors, saved, entryId } = await withUser(userId, (tx) => writeEntry(tx, userId, money, { id, entry, setAside, received: values.received === "1", split: split, pendingId }));
+  const { errors, saved, entryId } = await withUser(userId, (tx) => writeEntry(tx, userId, money, { id, entry, setAside, received: fromSomeone || values.received === "1", split: split, pendingId }));
   if (errors) return { values, errors };
   const photo = await savePhoto(userId, id ?? entryId!, formData);
   refresh();

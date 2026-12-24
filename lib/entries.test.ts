@@ -41,6 +41,24 @@ describe.skipIf(!process.env.DATABASE_URL)("writeEntry and removeEntry", () => {
     }
   });
 
+  it("saves money received from someone with no category, and refuses a category-less expense", async () => {
+    const user = randomUUID();
+    const { account } = await setup(user);
+    const income = { type: "income" as const, accountId: account.id, categoryId: null, amount: 5_000, date: "2026-12-22", payee: "Mom", note: null };
+    try {
+      const { errors, saved } = await withUser(user, (tx) => writeEntry(tx, user, money, { entry: income, setAside: "", received: true }));
+      expect(errors).toBeUndefined();
+      expect(saved?.balances).toEqual([{ name: "Entries test", now: money(15_000) }]);
+      expect(await withUser(user, (tx) => tx.select().from(transactions))).toMatchObject([{ type: "income", received: true, categoryId: null, payee: "Mom" }]);
+      const own = await withUser(user, (tx) => writeEntry(tx, user, money, { entry: income, setAside: "", received: false }));
+      expect(own.errors?.categoryId).toBe("Pick a category.");
+      const spent = await withUser(user, (tx) => writeEntry(tx, user, money, { entry: { ...income, type: "expense" }, setAside: "", received: true }));
+      expect(spent.errors?.categoryId).toBe("Pick a category.");
+    } finally {
+      await cleanup(user);
+    }
+  });
+
   it("refuses to go below zero and leaves the pending row pending", async () => {
     const user = randomUUID();
     const { account, category, pending } = await setup(user);
