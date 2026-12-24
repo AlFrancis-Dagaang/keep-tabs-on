@@ -108,6 +108,20 @@ describe.skipIf(!process.env.DATABASE_URL)("Telegram bot", () => {
     }
   });
 
+  it("answers /help, help and /start with the list of commands, with no model call", async () => {
+    const user = randomUUID();
+    await setup(user);
+    const { sent, bot } = fakeBot();
+    try {
+      for (const [n, text] of ["/help", "Help", "/start"].entries()) await handleUpdate(user, OWNER, message(n + 1, text), bot); // no model given: a model call would fail
+      expect(sent).toHaveLength(3);
+      for (const reply of sent) for (const example of ["Accounts · Pending · This week", "/cost", "ate 500 mcdo", "pay Meralco", "add 500 to Laptop", "set food budget to 6000", "add an account Maya", "Nothing is saved until you tap Confirm"]) expect(reply.text).toContain(example);
+      expect(await withUser(user, (tx) => tx.select().from(aiUsage))).toEqual([]);
+    } finally {
+      await cleanup(user);
+    }
+  });
+
   it("builds the three replies from the database", async () => {
     const user = randomUUID();
     await setup(user);

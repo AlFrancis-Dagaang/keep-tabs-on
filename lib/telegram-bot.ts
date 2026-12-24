@@ -6,6 +6,7 @@ import { loadBalances } from "@/lib/balances";
 import { analysisCalls, analyze, loadSummary, maxSummary, numbersOk, feature as analysisFeature } from "@/lib/bot-analysis";
 import { costText } from "@/lib/bot-cost";
 import { type Context, cardText, type Fields, needsCategory, oneLine, type Payload, payload, resolveIntent, savedText } from "@/lib/bot-draft";
+import { helpText } from "@/lib/bot-help";
 import { callsToday, dailyCalls, feature, maxReply, promptContext, readIntent } from "@/lib/bot-intent";
 import { accountButtons, manageActions, manageButtons, manageCard, type ManagePayload, managePayload, resolveManage } from "@/lib/bot-manage";
 import { loadItems, manageTap, removeTyped, undoDraft } from "@/lib/bot-pay";
@@ -348,11 +349,15 @@ export async function handleUpdate(userId: string, ownerId: number, body: unknow
 
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
   const text = message.text.trim().toLowerCase();
-  if (!["pending", "accounts", "this week", "/scan", "/cost"].includes(text)) {
+  if (!["pending", "accounts", "this week", "/scan", "/cost", "/help", "help", "/start"].includes(text)) {
     await typed(userId, message.chat.id, message.text.trim(), today, bot, deps).catch(async (error) => {
       console.error("telegram typed message failed", error instanceof Error ? error.message : error);
       await bot.send(message.chat.id, `That failed: ${error instanceof Error ? error.message : "unknown error"}`).catch(() => undefined);
     });
+    return "replied";
+  }
+  if (text === "/help" || text === "help" || text === "/start") {
+    await bot.send(message.chat.id, helpText);
     return "replied";
   }
   if (text === "pending") {
