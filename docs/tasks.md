@@ -466,13 +466,13 @@ Status: done
 - [x] `pnpm lint`, `pnpm test` and `pnpm build` pass
 
 ## T-56: Bot: bills, debts, goals, installments, budget and accounts
-Status: todo
-- [ ] The bot can pay a bill, debt or installment, add money to a goal and set a budget limit, each through the existing action with a confirm card first, and each with Undo
-- [ ] "Pay Meralco" suggests the account holding its set-aside and warns when I pick another
-- [ ] A payment from a not-in-net-worth account replies "Recorded. Not counted as spent, it was counted when set aside"
-- [ ] The bot can add, edit and remove an account with a confirm card; removing asks me to type the account's name
-- [ ] RLS and the >= 0 checks are unchanged, and a refused change says why
-- [ ] `pnpm lint`, `pnpm test` and `pnpm build` pass
+Status: done
+- [x] The bot can pay a bill, debt or installment, add money to a goal and set a budget limit, each through the existing action with a confirm card first, and each with Undo
+- [x] "Pay Meralco" suggests the account holding its set-aside and warns when I pick another
+- [x] A payment from a not-in-net-worth account replies "Recorded. Not counted as spent, it was counted when set aside"
+- [x] The bot can add, edit and remove an account with a confirm card; removing asks me to type the account's name
+- [x] RLS and the >= 0 checks are unchanged, and a refused change says why
+- [x] `pnpm lint`, `pnpm test` and `pnpm build` pass
 
 ## T-57: Pending summary
 Status: done

@@ -98,4 +98,5 @@ One line per file, newest last: `- [Title](path) — one-line hook`
 - [Give the owner one exact step at a time](lessons/2026-12-23-steps-for-the-owner.md) — where, what to type, what they should see; no extra commands or options
 - [T-54](tasks/T-54.md) — Telegram bot, type to log, edit and ask: the model only proposes a draft card, Confirm writes through writeEntry; new bot_drafts table, daily call limit
 - [T-55](tasks/T-55.md) — Telegram bot, cost and analysis: `/cost` priced from one constant, and a free-Mistral answer to "why am I overspending" from a capped SQL summary with a number check
+- [T-56](tasks/T-56.md) — Telegram bot, pay and manage: pay bills, debts and installments, add money to goals, set budget limits and manage accounts by typing, through cores moved out of the server actions, with a confirm card and Undo
 - [Check which models the owner can pay for before choosing one](lessons/2026-12-23-check-what-the-owner-can-pay-for.md) — read earlier plans for the free-credit limit; a criterion naming a paid model gets the free one, stated in the plan
