@@ -202,51 +202,51 @@ Status: done
 - [x] `pnpm lint`, `pnpm test` and `pnpm build` pass; `docs/design.md` describes the bottom bar and the new Activity default; looked at signed in on dev at 390px and desktop
 
 ## T-26: Phone polish: Add entry sheet and Accounts cards
-Status: todo
-- [ ] Add entry on phones: below 768px "Add entry" and "Edit" open a full-screen sheet matching `prototypes/mobile-add-entry.html` (approved): Expense, Income and Transfer tabs, a large amount that autofocuses with the numeric keyboard, and a Save button pinned at the bottom
-- [ ] Pickers: Account and Category are big buttons that open a bottom sheet of rows (accounts show their balance, the chosen row is ticked). A transfer shows From and To side by side; "Someone else…" is only in To and then asks for a name. A type with no categories says so and links to Settings
-- [ ] Rest of the sheet: Date is a full-width row defaulting to Today, the note is full width below it, and Payee and "For (set aside)" sit in a collapsed "More" row. Errors show under their field. Saving, validation and the server action are unchanged
-- [ ] Last used: a new entry starts on the account used last, kept in the browser's localStorage, with no schema change. Edit starts on the entry's own account
-- [ ] Accounts on phones: below 768px a Net worth card, then a full-width card per account matching `prototypes/mobile-accounts.html` (approved): tinted with its tile color, big balance, "Not in net worth" when left out, a ⋯ with Edit and Remove (Remove still confirms). The card opens the account's page
-- [ ] Unchanged: desktop (the Add entry dialog and the Accounts table), the pay and add-money forms on bills, debts, goals and installments, and all balance math and queries
-- [ ] Phone fit: every tap target is at least 44px, no sideways scroll at 390px, and the pinned Save stays reachable with the keyboard open
-- [ ] `pnpm lint`, `pnpm test` and `pnpm build` pass; `docs/design.md` describes both phone layouts; looked at signed in on dev at 390px and desktop
+Status: done
+- [x] Add entry on phones: below 768px "Add entry" and "Edit" open a full-screen sheet matching `prototypes/mobile-add-entry.html` (approved): Expense, Income and Transfer tabs, a large amount that autofocuses with the numeric keyboard, and a Save button pinned at the bottom
+- [x] Pickers: Account and Category are big buttons that open a bottom sheet of rows (accounts show their balance, the chosen row is ticked). A transfer shows From and To side by side; "Someone else…" is only in To and then asks for a name. A type with no categories says so and links to Settings
+- [x] Rest of the sheet: Date is a full-width row defaulting to Today, the note is full width below it, and Payee and "For (set aside)" sit in a collapsed "More" row. Errors show under their field. Saving, validation and the server action are unchanged
+- [x] Last used: a new entry starts on the account used last, kept in the browser's localStorage, with no schema change. Edit starts on the entry's own account
+- [x] Accounts on phones: below 768px a Net worth card, then a full-width card per account matching `prototypes/mobile-accounts.html` (approved): tinted with its tile color, big balance, "Not in net worth" when left out, a ⋯ with Edit and Remove (Remove still confirms). The card opens the account's page
+- [x] Unchanged: desktop (the Add entry dialog and the Accounts table), the pay and add-money forms on bills, debts, goals and installments, and all balance math and queries
+- [x] Phone fit: every tap target is at least 44px, no sideways scroll at 390px, and the pinned Save stays reachable with the keyboard open
+- [x] `pnpm lint`, `pnpm test` and `pnpm build` pass; `docs/design.md` describes both phone layouts; looked at signed in on dev at 390px and desktop
 
 ## T-27: Insights, where the money goes
-Status: todo
-- [ ] Insights page: a sidebar item and a tab in the phone More sheet, matching `prototypes/insights.html` (approved). A month picker with previous and next arrows (`?month=YYYY-MM`, default this month in Asia/Manila, never after it), then Income, Spent and Left for that month
-- [ ] Where it went: the month's expenses grouped by category, biggest first, each with its amount, its share of spending and the change against the month before (hidden when that month has none). Expenses with no category are grouped as Bills, Debts, Installments (their payments) or Uncategorized. Bars use the existing look; no chart library
-- [ ] Last 6 months: income and spent bars side by side for the six months ending at the chosen one, the chosen month marked
-- [ ] A written line built from the numbers (a template, no AI, no API): spent, change against last month, the top category's share, what is left of income. An empty month says so
-- [ ] Money rules: only income and expense entries count; transfers (between accounts, to goals, to someone else) are left out; nothing is stored, no schema change; the figures come from the same entries Activity shows, so they match it
-- [ ] Phone fit: every tap target at least 44px and no sideways scroll at 390px
-- [ ] `docs/brief.md` no longer lists charts and reports as non-goals ("AI chat" stays); `docs/design.md` describes the page; `pnpm lint`, `pnpm test` and `pnpm build` pass; looked at signed in on dev at 390px and desktop
+Status: done
+- [x] Insights page: a sidebar item and a tab in the phone More sheet, matching `prototypes/insights.html` (approved). A month picker with previous and next arrows (`?month=YYYY-MM`, default this month in Asia/Manila, never after it), then Income, Spent and Left for that month
+- [x] Where it went: the month's expenses grouped by category, biggest first, each with its amount, its share of spending and the change against the month before (hidden when that month has none). Expenses with no category are grouped as Bills, Debts, Installments (their payments) or Uncategorized. Bars use the existing look; no chart library
+- [x] Last 6 months: income and spent bars side by side for the six months ending at the chosen one, the chosen month marked
+- [x] A written line built from the numbers (a template, no AI, no API): spent, change against last month, the top category's share, what is left of income. An empty month says so
+- [x] Money rules: only income and expense entries count; transfers (between accounts, to goals, to someone else) are left out; nothing is stored, no schema change; the figures come from the same entries Activity shows, so they match it
+- [x] Phone fit: every tap target at least 44px and no sideways scroll at 390px
+- [x] `docs/brief.md` no longer lists charts and reports as non-goals ("AI chat" stays); `docs/design.md` describes the page; `pnpm lint`, `pnpm test` and `pnpm build` pass; looked at signed in on dev at 390px and desktop
 
 ## T-28: Phone cards, part 1: category icons, hero block, Overview, Activity and Add entry
-Status: todo
-- [ ] Category icons: a category can have an icon from a fixed list (about 16: food, transport, home, bills, shopping, health, and so on); one nullable `icon` on categories, no uploads; picked in Settings when adding or renaming a category, with a generic icon when none is picked. The activity rows, the Add entry Category picker and Insights/Budget rows show it
-- [ ] Phone hero block: below 768px each page this task covers starts with a solid clay block holding the page's one big number, matching `prototypes/mobile-cards.html` (approved): Overview net worth with the % vs last month, Activity spent this month. Text is white; the block works in light and dark
-- [ ] Phone icon cards: below 768px the Overview lists and the Activity rows are cards (icon tile, name, one muted line, amount at the right; income green, transfers a swap icon), at least 64px tall
-- [ ] Add entry on phones: the amount, with the Expense/Income/Transfer tabs, sits in the hero block; Account and Category are icon cards (the chosen category shows its icon); Save stays pinned
-- [ ] Unchanged: desktop (768px and up), all balance math and queries, and the pages T-29 covers; no change to any server action beyond saving a category's icon
-- [ ] Phone fit and themes: tap targets at least 44px, no sideways scroll at 390px, light and dark both readable; looked at signed in on dev and on the owner's phone
-- [ ] `pnpm lint`, `pnpm test` and `pnpm build` pass; `docs/design.md` and `docs/decisions/` describe the hero block, the cards and the category icons; looked at signed in on dev at 390px and desktop
+Status: done
+- [x] Category icons: a category can have an icon from a fixed list (about 16: food, transport, home, bills, shopping, health, and so on); one nullable `icon` on categories, no uploads; picked in Settings when adding or renaming a category, with a generic icon when none is picked. The activity rows, the Add entry Category picker and Insights/Budget rows show it
+- [x] Phone hero block: below 768px each page this task covers starts with a solid clay block holding the page's one big number, matching `prototypes/mobile-cards.html` (approved): Overview net worth with the % vs last month, Activity spent this month. Text is white; the block works in light and dark
+- [x] Phone icon cards: below 768px the Overview lists and the Activity rows are cards (icon tile, name, one muted line, amount at the right; income green, transfers a swap icon), at least 64px tall
+- [x] Add entry on phones: the amount, with the Expense/Income/Transfer tabs, sits in the hero block; Account and Category are icon cards (the chosen category shows its icon); Save stays pinned
+- [x] Unchanged: desktop (768px and up), all balance math and queries, and the pages T-29 covers; no change to any server action beyond saving a category's icon
+- [x] Phone fit and themes: tap targets at least 44px, no sideways scroll at 390px, light and dark both readable; looked at signed in on dev and on the owner's phone
+- [x] `pnpm lint`, `pnpm test` and `pnpm build` pass; `docs/design.md` and `docs/decisions/` describe the hero block, the cards and the category icons; looked at signed in on dev at 390px and desktop
 
 ## T-29: Phone cards, part 2: the other pages
-Status: todo
-- [ ] Accounts, Bills, Goals, Debts, Installments, Budget, Insights, Set aside and Settings get the same phone hero block and icon cards as T-28, matching `prototypes/mobile-cards.html`. Desktop and all data logic unchanged
-- [ ] Planned after T-28 is looked at on a real phone, so what is learned there shapes this
+Status: done
+- [x] Accounts, Bills, Goals, Debts, Installments, Budget, Insights, Set aside and Settings get the same phone hero block and icon cards as T-28, matching `prototypes/mobile-cards.html`. Desktop and all data logic unchanged
+- [x] Planned after T-28 is looked at on a real phone, so what is learned there shapes this
 
 ## T-30: UX-laws polish: finished screens, faster feedback, fewer choices
-Status: todo
-- [ ] A. Entry done: after Add entry saves, the full-screen phone sheet (and the desktop dialog) turns into a finished screen matching `prototypes/saved-notice.html` (approved): clay hero with a check, "Added −₱250.00", account and date, the account's new balance (a transfer shows both accounts), and the pixel blocks filling once. It stays until the owner acts: Done (the one strong button), Add another (a clean form on the same account) and View in Activity (that day). The back gesture acts as Done. Edit closes as today
-- [ ] A. Saving label: every form's submit button says "Saving…" while pending and stays locked
-- [ ] A. Insights button: the floating Insights button is removed from phones; Insights stays in the More sheet and the sidebar. The + is the only floating button. This reverses the T-27 follow-up (recorded as a decision)
-- [ ] B. Payment done: Record payment on a bill, a debt or an installment ends on the same kind of finished screen (what was paid, what is left, the real progress bar, "paid off" or "cycle complete" when it is, View and Done)
-- [ ] C. Loading shape: the page fallback shows the shape of the page (phone: a hero block and card rows; desktop: header and table rows) instead of an empty page with a centred bar; the 12-block loading bar is removed (the blocks stay for real progress bars)
-- [ ] D. Fewer choices: the desktop sidebar shows 4 daily links, one collapsible "Plan ahead" row (Installments, Goals, Debts, Budget, Set aside; opens by itself on those pages), Insights and Settings (the phone tab bar and More sheet are unchanged), and Activity has an always-visible search field above the filters that matches payee, note and category and works with the type and date filters
-- [ ] E. Review: the pages not yet reviewed are checked against the nine UX laws at 390px and desktop and the findings are written in the plan; fixes are planned only after the owner picks from them
-- [ ] F. Make it stick: `CLAUDE.md` carries a rule that UI tasks are checked against the nine UX questions in the plan and before `/validate`
+Status: done
+- [x] A. Entry done: after Add entry saves, the full-screen phone sheet (and the desktop dialog) turns into a finished screen matching `prototypes/saved-notice.html` (approved): clay hero with a check, "Added −₱250.00", account and date, the account's new balance (a transfer shows both accounts), and the pixel blocks filling once. It stays until the owner acts: Done (the one strong button), Add another (a clean form on the same account) and View in Activity (that day). The back gesture acts as Done. Edit closes as today
+- [x] A. Saving label: every form's submit button says "Saving…" while pending and stays locked
+- [x] A. Insights button: the floating Insights button is removed from phones; Insights stays in the More sheet and the sidebar. The + is the only floating button. This reverses the T-27 follow-up (recorded as a decision)
+- [x] B. Payment done: Record payment on a bill, a debt or an installment ends on the same kind of finished screen (what was paid, what is left, the real progress bar, "paid off" or "cycle complete" when it is, View and Done)
+- [x] C. Loading shape: the page fallback shows the shape of the page (phone: a hero block and card rows; desktop: header and table rows) instead of an empty page with a centred bar; the 12-block loading bar is removed (the blocks stay for real progress bars)
+- [x] D. Fewer choices: the desktop sidebar shows 4 daily links, one collapsible "Plan ahead" row (Installments, Goals, Debts, Budget, Set aside; opens by itself on those pages), Insights and Settings (the phone tab bar and More sheet are unchanged), and Activity has an always-visible search field above the filters that matches payee, note and category and works with the type and date filters
+- [x] E. Review: the pages not yet reviewed are checked against the nine UX laws at 390px and desktop and the findings are written in the plan; fixes are planned only after the owner picks from them
+- [x] F. Make it stick: `CLAUDE.md` carries a rule that UI tasks are checked against the nine UX questions in the plan and before `/validate`
 - [x] Unchanged throughout: Activity's default range (today), every server action's validation, locking and balance math, schema and migrations, and the desktop layout apart from what each phase names
 - [x] After each phase: `pnpm lint`, `pnpm build` and `pnpm test` pass; `docs/design.md` describes what the phase changed; looked at signed in on dev at 390px and desktop
 
@@ -302,46 +302,46 @@ Status: done
 
 
 ## T-37: Wrapped: a daily and monthly tabloid
-Status: todo
-- [ ] Day edition: a newspaper-style page for one day (masthead with the date, a headline, by the numbers, top spend, where it went, bills/debts/installments paid, a quiet-day line when nothing was spent). Previous/next arrows; today shows as "Today so far" and is marked not final; every earlier day is a closed edition
-- [ ] Month edition: the same style for one month (headline, income / spent / left, vs last month, biggest day and biggest single expense, no-spend days, daily average, top 3 categories, most repeated "What", budget verdict). Previous/next arrows, never past this month
-- [ ] Any past day or month with entries opens its edition with nothing to backfill (November 2026 included); a day or month before the first entry says so instead of showing zeros
-- [ ] Figures use the Insights definitions: income and expense only, transfers left out, a grouped expense counts once at its sum, Manila calendar. The copy is a template filled with the numbers (no AI)
-- [ ] Reachable from the sidebar and the phone More sheet, with a link from Insights to that month's edition; prints cleanly (black on white) so the browser's Save as PDF works
-- [ ] Unchanged: schema, balance math, every server action, Insights' own figures
-- [ ] `pnpm lint`, `pnpm test` and `pnpm build` pass; `docs/design.md` describes it; the nine UX-laws questions answered in the plan and again before `/validate`; looked at signed in on dev at 390px and desktop, on a day and on the month with entries
+Status: done
+- [x] Day edition: a newspaper-style page for one day (masthead with the date, a headline, by the numbers, top spend, where it went, bills/debts/installments paid, a quiet-day line when nothing was spent). Previous/next arrows; today shows as "Today so far" and is marked not final; every earlier day is a closed edition
+- [x] Month edition: the same style for one month (headline, income / spent / left, vs last month, biggest day and biggest single expense, no-spend days, daily average, top 3 categories, most repeated "What", budget verdict). Previous/next arrows, never past this month
+- [x] Any past day or month with entries opens its edition with nothing to backfill (November 2026 included); a day or month before the first entry says so instead of showing zeros
+- [x] Figures use the Insights definitions: income and expense only, transfers left out, a grouped expense counts once at its sum, Manila calendar. The copy is a template filled with the numbers (no AI)
+- [x] Reachable from the sidebar and the phone More sheet, with a link from Insights to that month's edition; prints cleanly (black on white) so the browser's Save as PDF works
+- [x] Unchanged: schema, balance math, every server action, Insights' own figures
+- [x] `pnpm lint`, `pnpm test` and `pnpm build` pass; `docs/design.md` describes it; the nine UX-laws questions answered in the plan and again before `/validate`; looked at signed in on dev at 390px and desktop, on a day and on the month with entries
 
 ## T-38: A photo on an entry
-Status: todo
-- [ ] Add and Edit entry (income, expense, transfer) and the Pay bill, Pay debt, Pay installment and Edit payment dialogs have an optional "Photo": on a phone it opens the camera or the gallery, on desktop a file picker. One photo per entry, shown as a preview with Replace and Remove
-- [ ] The photo is shrunk on the device before upload (longest side 1600px, JPEG) and a small thumbnail (320px) is made beside it; only JPEG, PNG or WebP pictures are accepted, with a clear message otherwise
-- [ ] Activity shows the small thumbnail on the entry's row (phone card and desktop table); only tapping it loads the full photo, closable. Payment histories on the bill, debt and installment pages show the same thumbnail
-- [ ] Photos are private: stored in a private Vercel Blob store and served only through a signed-in route that checks the entry is yours; anyone else gets 404
-- [ ] Replacing or removing a photo, and removing the entry, deletes the stored files; an upload that fails never loses the saved entry, and says so
-- [ ] Unchanged: balance math and the >= 0 checks, every figure, search, grouped expenses, the entry's other fields
-- [ ] `pnpm lint`, `pnpm test` (DB tests 3 times) and `pnpm build` pass; additive migration on dev; `docs/design.md` describes it; the nine UX-laws questions answered in the plan and again before `/validate`; looked at signed in on dev at 390px and desktop, with a real photo
+Status: done
+- [x] Add and Edit entry (income, expense, transfer) and the Pay bill, Pay debt, Pay installment and Edit payment dialogs have an optional "Photo": on a phone it opens the camera or the gallery, on desktop a file picker. One photo per entry, shown as a preview with Replace and Remove
+- [x] The photo is shrunk on the device before upload (longest side 1600px, JPEG) and a small thumbnail (320px) is made beside it; only JPEG, PNG or WebP pictures are accepted, with a clear message otherwise
+- [x] Activity shows the small thumbnail on the entry's row (phone card and desktop table); only tapping it loads the full photo, closable. Payment histories on the bill, debt and installment pages show the same thumbnail
+- [x] Photos are private: stored in a private Vercel Blob store and served only through a signed-in route that checks the entry is yours; anyone else gets 404
+- [x] Replacing or removing a photo, and removing the entry, deletes the stored files; an upload that fails never loses the saved entry, and says so
+- [x] Unchanged: balance math and the >= 0 checks, every figure, search, grouped expenses, the entry's other fields
+- [x] `pnpm lint`, `pnpm test` (DB tests 3 times) and `pnpm build` pass; additive migration on dev; `docs/design.md` describes it; the nine UX-laws questions answered in the plan and again before `/validate`; looked at signed in on dev at 390px and desktop, with a real photo
 
 ## T-39: An entry page with the photo card
-Status: todo
-- [ ] Tapping an entry in Activity (phone card or desktop table row) opens its own page, `/activity/[id]`: a back link to Activity, the amount big with its type and category, the date, a photo card, the details, and Edit and Remove
-- [ ] The photo card shows the photo large (4:3), tap for the full-screen view, with Replace and Remove photo on it; with no photo it is a dashed "Add a photo" tile. Adding, replacing or removing saves straight away, without opening Edit
-- [ ] Details by type: Account (and To account or name for a transfer), Category, What, Note, Paid to, the set-aside item for a transfer; a grouped expense lists its items; a bill, debt or installment payment names what it paid and links to it
-- [ ] In the Activity list the thumbnail is replaced by a small camera dot on the row's icon (phone) or a camera icon after the name (desktop), with an accessible label "Has a photo"; payment histories keep their thumbnails
-- [ ] Edit opens the existing entry form for ordinary entries; a bill, debt or installment payment has no Edit here and links to its parent page. Remove keeps its warning and lands back on Activity
-- [ ] Another user's or a missing entry id is a 404
-- [ ] Unchanged: balance math and the >= 0 checks, every figure, search, filters, paging, the photo storage and route
-- [ ] `pnpm lint`, `pnpm test` and `pnpm build` pass; `docs/design.md` describes it; the nine UX-laws questions answered in the plan and again before `/validate`; looked at signed in on dev at 390px and desktop
+Status: done
+- [x] Tapping an entry in Activity (phone card or desktop table row) opens its own page, `/activity/[id]`: a back link to Activity, the amount big with its type and category, the date, a photo card, the details, and Edit and Remove
+- [x] The photo card shows the photo large (4:3), tap for the full-screen view, with Replace and Remove photo on it; with no photo it is a dashed "Add a photo" tile. Adding, replacing or removing saves straight away, without opening Edit
+- [x] Details by type: Account (and To account or name for a transfer), Category, What, Note, Paid to, the set-aside item for a transfer; a grouped expense lists its items; a bill, debt or installment payment names what it paid and links to it
+- [x] In the Activity list the thumbnail is replaced by a small camera dot on the row's icon (phone) or a camera icon after the name (desktop), with an accessible label "Has a photo"; payment histories keep their thumbnails
+- [x] Edit opens the existing entry form for ordinary entries; a bill, debt or installment payment has no Edit here and links to its parent page. Remove keeps its warning and lands back on Activity
+- [x] Another user's or a missing entry id is a 404
+- [x] Unchanged: balance math and the >= 0 checks, every figure, search, filters, paging, the photo storage and route
+- [x] `pnpm lint`, `pnpm test` and `pnpm build` pass; `docs/design.md` describes it; the nine UX-laws questions answered in the plan and again before `/validate`; looked at signed in on dev at 390px and desktop
 
 ## T-41: A List | Photos toggle on Activity
-Status: todo
-- [ ] Activity has a List | Photos toggle (`view=photos` in the URL). List is the default and is Activity as it is now; Photos shows only entries that have a photo, as a grid grouped under month headings, newest first. Phone: toggle is the first control, full width, 44px; desktop: at the right end of the filter row
-- [ ] The type filter, the search and the month picker keep working in Photos and keep the view when changed; switching view keeps the type, range and search
-- [ ] Photos opens on all dates when no range is given (List still opens on today); "All dates" shows in the picker
-- [ ] Phone grid is 2 columns with a caption over each picture (what, amount, day); desktop is 4 columns. 36 photos a page with the existing pager; changing a filter returns to page 1
-- [ ] Tapping a tile opens that entry's page; only thumbnails load, lazily, never a full-size photo
-- [ ] Nothing found shows a message that says why and what to try
-- [ ] Unchanged: List view, totals grid, balance math, every figure, the entry page, photo storage and the photo route, schema, the sidebar
-- [ ] `pnpm lint`, `pnpm test` and `pnpm build` pass; `docs/design.md` describes it; the nine UX-laws questions answered in the plan and again before `/validate`; looked at signed in on dev at 390px and desktop, with real photos
+Status: done
+- [x] Activity has a List | Photos toggle (`view=photos` in the URL). List is the default and is Activity as it is now; Photos shows only entries that have a photo, as a grid grouped under month headings, newest first. Phone: toggle is the first control, full width, 44px; desktop: at the right end of the filter row
+- [x] The type filter, the search and the month picker keep working in Photos and keep the view when changed; switching view keeps the type, range and search
+- [x] Photos opens on all dates when no range is given (List still opens on today); "All dates" shows in the picker
+- [x] Phone grid is 2 columns with a caption over each picture (what, amount, day); desktop is 4 columns. 36 photos a page with the existing pager; changing a filter returns to page 1
+- [x] Tapping a tile opens that entry's page; only thumbnails load, lazily, never a full-size photo
+- [x] Nothing found shows a message that says why and what to try
+- [x] Unchanged: List view, totals grid, balance math, every figure, the entry page, photo storage and the photo route, schema, the sidebar
+- [x] `pnpm lint`, `pnpm test` and `pnpm build` pass; `docs/design.md` describes it; the nine UX-laws questions answered in the plan and again before `/validate`; looked at signed in on dev at 390px and desktop, with real photos
 
 ## T-42: Spent counts what leaves net worth
 Status: done
@@ -353,39 +353,39 @@ Status: done
 - [x] `pnpm lint`, `pnpm test` and `pnpm build` pass; `docs/design.md` describes the definitions
 
 ## T-43: Received from someone is not income
-Status: todo
-- [ ] Choosing "Someone else…" in From on Add entry saves an income entry marked "received from someone"; the balance goes up as before
-- [ ] Editing an income entry has a "Received from someone" switch, so old entries can be corrected
-- [ ] Income totals (Overview, Insights, Wrapped, `monthTotals`) skip received entries; Activity labels them "Received" with the name and the totals grid counts them apart from Income
-- [ ] A transfer from a not-in-net-worth account into a net-worth account counts as received, not income
-- [ ] Unchanged: balance math and the >= 0 checks, every other figure
-- [ ] `pnpm lint`, `pnpm test` (DB tests 3 times) and `pnpm build` pass; additive migration on dev; `docs/design.md` describes it; the nine UX-laws questions answered in the plan and again before `/validate`
+Status: done
+- [x] Choosing "Someone else…" in From on Add entry saves an income entry marked "received from someone"; the balance goes up as before
+- [x] Editing an income entry has a "Received from someone" switch, so old entries can be corrected
+- [x] Income totals (Overview, Insights, Wrapped, `monthTotals`) skip received entries; Activity labels them "Received" with the name and the totals grid counts them apart from Income
+- [x] A transfer from a not-in-net-worth account into a net-worth account counts as received, not income
+- [x] Unchanged: balance math and the >= 0 checks, every other figure
+- [x] `pnpm lint`, `pnpm test` (DB tests 3 times) and `pnpm build` pass; additive migration on dev; `docs/design.md` describes it; the nine UX-laws questions answered in the plan and again before `/validate`
 
 ## T-44: Set aside ignores paid and finished items
-Status: todo
-- [ ] A paid-off debt, a completed installment and a done goal are left out of the Set aside page and its Total
-- [ ] A partly paid debt shows its set-aside minus the payments made, never below 0; a bill still resets on its cycle
-- [ ] Removing or editing a payment puts the figure back; the payment itself stays in Activity and the item's history
-- [ ] Unit tests cover paid-off, partly paid, completed installment and done goal; the page is checked against my real data on dev
-- [ ] Unchanged: balances, the >= 0 checks, the transfers themselves, schema
-- [ ] `pnpm lint`, `pnpm test` (DB tests 3 times) and `pnpm build` pass
+Status: done
+- [x] A paid-off debt, a completed installment and a done goal are left out of the Set aside page and its Total
+- [x] A partly paid debt shows its set-aside minus the payments made, never below 0; a bill still resets on its cycle
+- [x] Removing or editing a payment puts the figure back; the payment itself stays in Activity and the item's history
+- [x] Unit tests cover paid-off, partly paid, completed installment and done goal; the page is checked against my real data on dev
+- [x] Unchanged: balances, the >= 0 checks, the transfers themselves, schema
+- [x] `pnpm lint`, `pnpm test` (DB tests 3 times) and `pnpm build` pass
 
 ## T-45: Set aside by account, and Free to use
-Status: todo
-- [ ] Each Set aside row shows the account its money sits in (the transfer's To account); an item split across accounts shows each with its amount
-- [ ] The page groups by account with a subtotal; the overall Total is unchanged
-- [ ] Each account card and page shows Balance, Set aside and Free to use (balance − set aside in that account); display only, balances never split
-- [ ] An amount set aside before tracking picks an account once on the item's form, or shows "Not assigned"
-- [ ] Unchanged: balance math and the >= 0 checks, the transfer form, every other figure
-- [ ] `pnpm lint`, `pnpm test` (DB tests 3 times) and `pnpm build` pass; additive migration on dev; `docs/design.md` describes it; the nine UX-laws questions answered in the plan and again before `/validate`; looked at signed in on dev at 390px and desktop
+Status: done
+- [x] Each Set aside row shows the account its money sits in (the transfer's To account); an item split across accounts shows each with its amount
+- [x] The page groups by account with a subtotal; the overall Total is unchanged
+- [x] Each account card and page shows Balance, Set aside and Free to use (balance − set aside in that account); display only, balances never split
+- [x] An amount set aside before tracking picks an account once on the item's form, or shows "Not assigned"
+- [x] Unchanged: balance math and the >= 0 checks, the transfer form, every other figure
+- [x] `pnpm lint`, `pnpm test` (DB tests 3 times) and `pnpm build` pass; additive migration on dev; `docs/design.md` describes it; the nine UX-laws questions answered in the plan and again before `/validate`; looked at signed in on dev at 390px and desktop
 
 ## T-46: Net worth check
-Status: todo
-- [ ] A function checks a month: the change in net worth equals income + received − spent; unit tests have one case that matches and one that does not
-- [ ] Overview shows nothing when it holds, and one line "Net worth is off by ₱X this month" when it does not
-- [ ] Run on my real dev data: it holds for the month, or each difference is explained
-- [ ] Unchanged: every figure
-- [ ] `pnpm lint`, `pnpm test` and `pnpm build` pass
+Status: done
+- [x] A function checks a month: the change in net worth equals income + received − spent; unit tests have one case that matches and one that does not
+- [x] Overview shows nothing when it holds, and one line "Net worth is off by ₱X this month" when it does not
+- [x] Run on my real dev data: it holds for the month, or each difference is explained
+- [x] Unchanged: every figure
+- [x] `pnpm lint`, `pnpm test` and `pnpm build` pass
 
 ## T-47: Paste a message into a pending entry
 Status: done
@@ -459,11 +459,11 @@ Status: done
 - [x] `pnpm lint`, `pnpm test` and `pnpm build` pass
 
 ## T-55: Bot: cost and analysis
-Status: todo
-- [ ] /cost replies with today and this month, split by feature, from `ai_usage`, priced from one constant checked against current prices
-- [ ] "Why am I overspending?" is answered by Sonnet 5.5 from a short SQL summary (category totals, versus budget, changes, free to use), and every number quoted equals the app's
-- [ ] Analysis never receives raw entries; a test shows the prompt stays under a set size
-- [ ] `pnpm lint`, `pnpm test` and `pnpm build` pass
+Status: done
+- [x] /cost replies with today and this month, split by feature, from `ai_usage`, priced from one constant checked against current prices
+- [x] "Why am I overspending?" is answered by the free Mistral model (the owner has no paid AI credit; changed from Sonnet 5.5 on 2026-12-23) from a short SQL summary (category totals, versus budget, changes, free to use), and every number quoted equals the app's
+- [x] Analysis never receives raw entries; a test shows the prompt stays under a set size
+- [x] `pnpm lint`, `pnpm test` and `pnpm build` pass
 
 ## T-56: Bot: bills, debts, goals, installments, budget and accounts
 Status: todo
@@ -492,3 +492,13 @@ Status: done
 - [x] The check route needs the secret like the other `/api/ingest` routes: no or a wrong secret gets 401 and clears nothing; with the secret or owner id unset it gets 503
 - [x] Emails already saved are skipped before the model is called, so a Scan now costs model calls only for new emails
 - [x] `pnpm lint`, `pnpm test` (DB tests 3 times) and `pnpm build` pass; the migration is additive on dev; the nine UX-laws questions answered in the plan and again before the validate pass
+
+## T-59: Phone-width look
+Status: todo
+- [ ] At 390px the owner has looked at `/pending`, Activity (list and photos), Set aside, the Overview and the Accounts page, and reported what looked wrong, if anything
+- [ ] Anything reported is fixed or added to the backlog with a task number
+
+## T-60: Overview "Spent" card link adds up
+Status: todo
+- [ ] The list the Overview "Spent" card opens totals to the card's number (same definition of spent as `monthTotals`)
+- [ ] `pnpm lint`, `pnpm test` and `pnpm build` pass

@@ -63,6 +63,7 @@ One line per file, newest last: `- [Title](path) — one-line hook`
 - [T-01 to T-11](retros/2026-11-14-t01-t11.md) — whole-project retro: what shipped, lessons, recurring follow-ups, flaky RLS tests
 - [T-12 to T-17](retros/2026-11-16-t12-t17.md) — scope grew in T-17, show-before-build pattern, month of use started 14 Nov
 - [T-18 to T-24](retros/2026-11-18-t18-t24.md) — docs lagging code, production migrations unconfirmed, Set aside added to the brief
+- [T-25 to T-58](retros/2026-12-23-t25-t58.md) — planning without reading repo facts (3 times), phone width never checked, stale statuses fixed, added T-59 and T-60
 - [T-27](tasks/T-27.md) — Insights: where the money goes this month, by category, with a 6-month trend and a written summary (numbers only, no AI)
 - [T-28](tasks/T-28.md) — Phone cards part 1: category icons, hero block, icon cards on Overview and Activity, Add entry hero
 - [Drop the floating Insights button](decisions/2026-12-03-drop-floating-insights.md) — reverses the T-27 follow-up: the + is the only floating button, Insights stays in More and the sidebar
@@ -96,3 +97,5 @@ One line per file, newest last: `- [Title](path) — one-line hook`
 - [T-52](tasks/T-52.md) — Telegram bot, reach and menu: a webhook route that answers only the owner's Telegram id, dedupes update ids, and replies to three menu buttons (Accounts, Pending, This week) from the database
 - [Give the owner one exact step at a time](lessons/2026-12-23-steps-for-the-owner.md) — where, what to type, what they should see; no extra commands or options
 - [T-54](tasks/T-54.md) — Telegram bot, type to log, edit and ask: the model only proposes a draft card, Confirm writes through writeEntry; new bot_drafts table, daily call limit
+- [T-55](tasks/T-55.md) — Telegram bot, cost and analysis: `/cost` priced from one constant, and a free-Mistral answer to "why am I overspending" from a capped SQL summary with a number check
+- [Check which models the owner can pay for before choosing one](lessons/2026-12-23-check-what-the-owner-can-pay-for.md) — read earlier plans for the free-credit limit; a criterion naming a paid model gets the free one, stated in the plan
