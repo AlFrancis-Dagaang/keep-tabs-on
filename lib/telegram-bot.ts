@@ -3,6 +3,8 @@ import { and, asc, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { accounts, aiUsage, botDrafts, categories, pendingImports, settings, telegramUpdates, transactions } from "@/db/schema";
 import { loadBalances } from "@/lib/balances";
+import { analysisCalls, analyze, loadSummary, maxSummary, numbersOk, feature as analysisFeature } from "@/lib/bot-analysis";
+import { costText } from "@/lib/bot-cost";
 import { type Context, cardText, type Fields, needsCategory, oneLine, type Payload, payload, resolveIntent } from "@/lib/bot-draft";
 import { callsToday, dailyCalls, feature, maxReply, promptContext, readIntent } from "@/lib/bot-intent";
 import { type Tx, withUser } from "@/lib/db";
@@ -232,10 +234,28 @@ async function typed(userId: string, chatId: number, raw: string, today: string,
     await tx.insert(aiUsage).values({ userId, model: MODEL, feature, inputTokens: read.usage.inputTokens, outputTokens: read.usage.outputTokens, generationId: read.usage.generationId });
     if ("reply" in resolved) return { text: resolved.reply };
     if ("ask" in resolved) return { text: await askText(tx, userId, resolved.ask, today, start.money) };
+    if ("analyze" in resolved) return { analyze: true as const };
     const [{ id }] = await tx.insert(botDrafts).values({ userId, kind: resolved.draft.kind, payload: resolved.draft }).returning({ id: botDrafts.id });
     return { text: cardText(resolved.draft, start), markup: draftButtons(id, resolved.draft, start) };
   });
+  if ("analyze" in out) return bot.send(chatId, await analysis(userId, today, start.money, deps));
   return say(out.text, "markup" in out ? out.markup : undefined);
+}
+
+/** "Why am I overspending?": the model explains a short summary built from the app's own figures (no entries). A reply that quotes a number the summary lacks is replaced by the summary. At most analysisCalls a day. */
+async function analysis(userId: string, today: string, money: Context["money"], deps: { model?: LanguageModel }): Promise<string> {
+  const summary = await withUser(userId, async (tx) => ((await callsToday(tx, userId, analysisFeature)) >= analysisCalls ? undefined : loadSummary(tx, userId, today, money)));
+  if (summary === undefined) return `Daily limit reached: ${analysisCalls} analyses. It resets at midnight.`;
+  let read;
+  try {
+    read = await analyze(summary, deps); // no transaction open while the model answers
+  } catch (error) {
+    console.error("telegram analysis failed", error instanceof Error ? error.message : error);
+    return "I couldn't analyse that just now. Try again in a minute.";
+  }
+  await withUser(userId, (tx) => tx.insert(aiUsage).values({ userId, model: MODEL, feature: analysisFeature, inputTokens: read.usage.inputTokens, outputTokens: read.usage.outputTokens, generationId: read.usage.generationId }));
+  if (!read.text) return "I couldn't analyse that just now. Try again in a minute.";
+  return numbersOk(read.text, summary) ? read.text.slice(0, maxReply) : summary.slice(0, maxSummary);
 }
 
 /** A tap on a button of a pending card: save, skip, Import anyway (shows the categories) or Undo. */
@@ -314,7 +334,7 @@ export async function handleUpdate(userId: string, ownerId: number, body: unknow
 
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
   const text = message.text.trim().toLowerCase();
-  if (!["pending", "accounts", "this week", "/scan"].includes(text)) {
+  if (!["pending", "accounts", "this week", "/scan", "/cost"].includes(text)) {
     await typed(userId, message.chat.id, message.text.trim(), today, bot, deps).catch(async (error) => {
       console.error("telegram typed message failed", error instanceof Error ? error.message : error);
       await bot.send(message.chat.id, `That failed: ${error instanceof Error ? error.message : "unknown error"}`).catch(() => undefined);
@@ -329,6 +349,7 @@ export async function handleUpdate(userId: string, ownerId: number, body: unknow
     const money = await moneyFor(tx, userId);
     if (text === "accounts") return accountsText(tx, userId, money);
     if (text === "this week") return weekText(tx, userId, today, money);
+    if (text === "/cost") return costText(tx, userId);
     await requestScan(tx, userId);
     return "Scan requested. The script picks it up within 15 minutes, and I will message you the counts.";
   });

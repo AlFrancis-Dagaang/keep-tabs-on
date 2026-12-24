@@ -13,7 +13,7 @@ export const maxReply = 600; // characters of any reply on the typed path
 
 // What the model returns: a plain description of the message. It never sees an id and writes no digits of its own.
 const intent = z.object({
-  action: z.enum(["log", "edit", "remove", "edit-pending", "revise", "ask", "unknown"]),
+  action: z.enum(["log", "edit", "remove", "edit-pending", "revise", "ask", "analyze", "unknown"]),
   amount: z.string().nullable(),
   type: z.enum(["income", "expense", "transfer"]).nullable(),
   what: z.string().nullable(),
@@ -29,7 +29,7 @@ const intent = z.object({
 export type Intent = z.infer<typeof intent>;
 
 const system = `You turn one short message from the owner of a money tracker into one action. Answer with these fields only:
-- action: "log" (a new expense, income or transfer), "edit" (change a recent entry), "remove" (delete a recent entry), "edit-pending" (change a pending row), "revise" (change the open card), "ask" (a question about totals), "unknown" (anything else).
+- action: "log" (a new expense, income or transfer), "edit" (change a recent entry), "remove" (delete a recent entry), "edit-pending" (change a pending row), "revise" (change the open card), "ask" (a question about totals), "analyze" (an open question about spending habits, such as why am I overspending or where did my money go), "unknown" (anything else).
 - amount: as typed, digits with commas and decimals only, no currency sign. For "edit-pending", the amount of the pending row. Never an amount you worked out.
 - type: "expense", "income" or "transfer" when the message says or implies it, else null. Ate, bought and paid are expenses; got paid and received are income; moved and transfer are transfers.
 - what: what was bought, or who paid, as typed, at most five words; else null.
@@ -56,9 +56,9 @@ export function promptContext(ctx: Context): string {
 }
 
 /** Typed messages that reached the model today (Manila), counted in SQL. */
-export async function callsToday(tx: Tx, userId: string): Promise<number> {
+export async function callsToday(tx: Tx, userId: string, name = feature): Promise<number> {
   const [row] = await tx.select({ n: count() }).from(aiUsage)
-    .where(and(eq(aiUsage.userId, userId), eq(aiUsage.feature, feature), gte(aiUsage.createdAt, sql`(date_trunc('day', now() at time zone 'Asia/Manila') at time zone 'Asia/Manila')`)));
+    .where(and(eq(aiUsage.userId, userId), eq(aiUsage.feature, name), gte(aiUsage.createdAt, sql`(date_trunc('day', now() at time zone 'Asia/Manila') at time zone 'Asia/Manila')`)));
   return row.n;
 }
 

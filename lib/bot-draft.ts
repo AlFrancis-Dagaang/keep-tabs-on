@@ -40,6 +40,7 @@ export type Context = {
 export type Resolved =
   | { draft: Payload }
   | { reply: string }
+  | { analyze: true }
   | { ask: { measure: "spent" | "income"; period: "today" | "week" | "month"; category?: Named } };
 
 const tidy = (value: string | null, max: number) => value?.replace(/\s+/g, " ").trim().slice(0, max).trim() || null;
@@ -153,5 +154,6 @@ export function resolveIntent(i: Intent, ctx: Context): Resolved {
     if (category === "none" || category === "many") return { reply: `I couldn't match the category "${i.category}".` };
     return { ask: { measure, period: i.period ?? "week", category } };
   }
+  if (i.action === "analyze") return { analyze: true };
   return { reply: 'I didn\'t get that. Try "ate 500 mcdo", "change the mcdo to 450" or "how much on food this week?".' };
 }

@@ -4,6 +4,7 @@ import { MockLanguageModelV4 } from "ai/test";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { accounts, aiUsage, botDrafts, categories, pendingImports, settings, telegramUpdates, transactions } from "../db/schema";
+import { analysisCalls } from "./bot-analysis";
 import { dailyCalls, type Intent, maxInput, maxReply } from "./bot-intent";
 import { withUser } from "./db";
 import { formatMoney } from "./money";
@@ -473,6 +474,95 @@ describe.skipIf(!process.env.DATABASE_URL)("Telegram bot", () => {
         expect(refused).toEqual([]); // the model was never called
         expect(sent.at(-1)!.text).toMatch(/^Daily limit reached/);
         expect(await usage(user)).toHaveLength(dailyCalls);
+      } finally {
+        await cleanup(user);
+      }
+    });
+
+    describe("analysis", () => {
+      const analyze: Intent = { action: "analyze", amount: null, type: null, what: null, category: null, account: null, toAccount: null, date: null, note: null, target: null, measure: null, period: null };
+      // A model that answers each call in turn: first the intent, then the analysis text.
+      function inTurn(...answers: string[]) {
+        const prompts: string[] = [];
+        const model = new MockLanguageModelV4({
+          doGenerate: async ({ prompt }) => {
+            prompts.push(JSON.stringify(prompt));
+            return {
+              content: [{ type: "text", text: answers[prompts.length - 1] }],
+              finishReason: { unified: "stop", raw: undefined },
+              usage: { inputTokens: { total: 400, noCache: 400, cacheRead: undefined, cacheWrite: undefined }, outputTokens: { total: 60, text: 60, reasoning: undefined } },
+              warnings: [],
+            };
+          },
+        });
+        return { model, prompts };
+      }
+
+      it("explains from the summary, with no entry text, and writes one bot-analysis row and no entry", async () => {
+        const user = randomUUID();
+        await setup(user);
+        const { sent, bot } = fakeBot();
+        const { model, prompts } = inTurn(JSON.stringify(analyze), "You spent ₱139.99 so far this month.");
+        try {
+          const before = (await entries(user)).length;
+          await handleUpdate(user, OWNER, message(next++, "why am I overspending?"), bot, { model });
+          expect(sent.map((reply) => reply.text)).toEqual(["You spent ₱139.99 so far this month."]);
+          expect(prompts).toHaveLength(2);
+          expect(prompts[1]).toContain("Spent by category this month");
+          expect((await usage(user)).map((row) => row.feature).sort()).toEqual(["bot-analysis", "bot-intent"]);
+          expect(await entries(user)).toHaveLength(before);
+          expect(await drafts(user)).toHaveLength(0);
+        } finally {
+          await cleanup(user);
+        }
+      });
+
+      it("sends the summary instead of a reply that quotes a figure it was not given", async () => {
+        const user = randomUUID();
+        await setup(user);
+        const { sent, bot } = fakeBot();
+        const { model } = inTurn(JSON.stringify(analyze), "You spent ₱9,999.00 on food.");
+        try {
+          await handleUpdate(user, OWNER, message(next++, "why am I overspending?"), bot, { model });
+          expect(sent[0].text).toMatch(/^Today is \d{4}-\d{2}-\d{2}\.\nThis month so far: income /);
+          expect(sent[0].text).not.toContain("9,999.00");
+        } finally {
+          await cleanup(user);
+        }
+      });
+
+      it("stops at the daily limit without calling the model for the analysis", async () => {
+        const user = randomUUID();
+        await setup(user);
+        const { sent, bot } = fakeBot();
+        const { model, prompts } = inTurn(JSON.stringify(analyze), "never sent");
+        try {
+          await withUser(user, (tx) => tx.insert(aiUsage).values(Array.from({ length: analysisCalls }, () => ({ userId: user, model: "test", feature: "bot-analysis" }))));
+          await handleUpdate(user, OWNER, message(next++, "why am I overspending?"), bot, { model });
+          expect(prompts).toHaveLength(1); // only the intent call
+          expect(sent[0].text).toMatch(new RegExp(`^Daily limit reached: ${analysisCalls} analyses`));
+        } finally {
+          await cleanup(user);
+        }
+      });
+    });
+
+    it("/cost lists today and this month by feature at list price, and leaves out older calls", async () => {
+      const user = randomUUID();
+      await setup(user);
+      const { sent, bot } = fakeBot();
+      try {
+        await withUser(user, (tx) => tx.insert(aiUsage).values([
+          { userId: user, model: "mistral/mistral-5-nano", feature: "bot-intent", inputTokens: 1_000, outputTokens: 100 },
+          { userId: user, model: "mistral/mistral-5-nano", feature: "bot-intent", inputTokens: 1_000, outputTokens: 100 },
+          { userId: user, model: "mistral/mistral-5-nano", feature: "import-extract", inputTokens: 500, outputTokens: 50 },
+          { userId: user, model: "other/model", feature: "zzz", inputTokens: 10, outputTokens: 10 },
+          { userId: user, model: "mistral/mistral-5-nano", feature: "bot-intent", inputTokens: 9_000_000, outputTokens: 0, createdAt: new Date(Date.now() - 40 * 86_400_000) },
+        ]));
+        await handleUpdate(user, OWNER, message(next++, "/cost"), bot);
+        const block = (title: string) => [`${title}: $0.0003`, "bot-intent: 2 calls · 2,000 in · 200 out · $0.0003", "import-extract: 1 calls · 500 in · 50 out · $0.0001", "zzz: 1 calls · 10 in · 10 out · no price"].join("\n");
+        expect(sent[0].text).toBe(`${block("Today")}\n\n${block("This month")}`);
+        expect(await usage(user)).toHaveLength(5); // /cost makes no call and writes no row
       } finally {
         await cleanup(user);
       }
